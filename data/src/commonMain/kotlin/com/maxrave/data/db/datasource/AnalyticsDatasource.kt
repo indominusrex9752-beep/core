@@ -7,6 +7,7 @@ import com.maxrave.domain.data.entities.analytics.PlaybackEventEntity
 import com.maxrave.domain.extension.beforeXDays
 import com.maxrave.domain.extension.now
 import kotlinx.datetime.LocalDateTime
+import com.maxrave.data.librarysync.PlaybackSyncSignal
 
 internal class AnalyticsDatasource(
     private val databaseDao: DatabaseDao,
@@ -32,6 +33,7 @@ internal class AnalyticsDatasource(
                 syncId = syncId,
             )
         syncRecorder.play(syncId)
+        PlaybackSyncSignal.notifyNewPlayback()
         return eventId
     }
 
