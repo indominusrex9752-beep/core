@@ -186,11 +186,12 @@ data class AccountItem(
     val serviceEndpoint: AccountItemServiceEndpoint?,
     val unlimitedStatus: List<AccountItemUnlimitedStatus?>?,
 ) {
-    fun toAccountInfo(email: String): AccountInfo? {
+    fun toAccountInfo(email: String, googleEmail: String?): AccountInfo? {
         val tokens = serviceEndpoint?.selectActiveIdentityEndpoint?.supportedTokens
         return AccountInfo(
             name = accountName?.simpleText ?: return null,
             email = email,
+            googleEmail = googleEmail,
             pageId =
                 onBehalfOfParameter
                     ?: tokens
@@ -286,7 +287,8 @@ data class GoogleAccountHeaderRenderer(
 
 @Serializable
 data class GoogleAccountEmail(
-    val runs: List<Run?>?,
+    val runs: List<Run?>? = null,
+    val simpleText: String? = null,
 )
 
 @Serializable
@@ -358,29 +360,35 @@ data class PageIdToken(
 )
 
 fun AccountSwitcherEndpointResponse.toListAccountInfo(): List<AccountInfo> {
-    if (this.code == "SUCCESS" && this.data != null) {
-        val list = mutableListOf<AccountInfo>()
-        this.data.contents
-            ?.firstOrNull()
-            ?.accountSectionListRenderer
-            ?.contents
-            ?.firstOrNull()
-            ?.accountItemSectionRenderer
-            ?.contents
-            ?.forEach { content ->
-                content?.accountItem?.let { accountItem ->
-                    accountItem
-                        .toAccountInfo(
-                            email =
-                                accountItem.channelHandle
-                                    ?.simpleText ?: "",
-                        )?.let {
-                            list.add(it)
-                        }
+    if (this.code != "SUCCESS" || this.data == null) return emptyList()
+
+    // The live response nests accountSectionListRenderer under
+    // data.actions[].getMultiPageMenuAction.menu.multiPageMenuRenderer.sections[].
+    // data.contents is retained as a fallback for older response variants.
+    val menuSections = this.data.actions.orEmpty().flatMap { action ->
+        action?.getMultiPageMenuAction?.menu?.multiPageMenuRenderer?.sections.orEmpty()
+    }.filterNotNull()
+    val sections = menuSections.ifEmpty { this.data.contents.orEmpty() }
+
+    val accounts = mutableListOf<AccountInfo>()
+    sections.forEach { section ->
+        val accountSection = section.accountSectionListRenderer ?: return@forEach
+        val emailRenderer = accountSection.header?.googleAccountHeaderRenderer?.email
+        val googleEmail = (
+            emailRenderer?.simpleText
+                ?: emailRenderer?.runs.orEmpty().filterNotNull().joinToString("") { it.text }
+        ).trim().takeIf { it.contains('@') }
+
+        accountSection.contents.orEmpty().forEach { content ->
+            content?.accountItemSectionRenderer?.contents.orEmpty().forEach { itemContent ->
+                itemContent?.accountItem?.let { item ->
+                    item.toAccountInfo(
+                        email = item.channelHandle?.simpleText.orEmpty(),
+                        googleEmail = googleEmail,
+                    )?.let(accounts::add)
                 }
             }
-        return list
-    } else {
-        return emptyList()
+        }
     }
+    return accounts
 }
