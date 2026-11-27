@@ -7,4 +7,6 @@ data class AccountInfo(
     val thumbnails: List<Thumbnail>,
     // `authuser` of the Google account that owns this channel, 0 = first account of the session.
     val authUser: Int = 0,
+    // Google account email from the account-switcher section header.
+    val googleEmail: String? = null,
 )
