@@ -516,6 +516,7 @@ internal fun AccountInfo.toDomainAccountInfo(): com.maxrave.domain.data.model.ac
         email = this.email,
         pageId = this.pageId,
         authUser = this.authUser,
+        googleEmail = this.googleEmail,
         thumbnails = thumbnails.toListThumbnail(),
     )
 
