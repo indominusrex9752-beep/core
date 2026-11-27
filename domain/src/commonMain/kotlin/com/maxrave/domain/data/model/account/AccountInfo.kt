@@ -8,4 +8,5 @@ data class AccountInfo(
     val pageId: String? = null,
     val thumbnails: List<Thumbnail>,
     val authUser: Int = 0,
+    val googleEmail: String? = null,
 )
