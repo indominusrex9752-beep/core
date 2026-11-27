@@ -3,6 +3,7 @@ package com.maxrave.data.db.datasource
 import DatabaseDao
 import com.maxrave.data.librarysync.SyncChangeRecorder
 import com.maxrave.data.librarysync.newSyncId
+import com.maxrave.data.librarysync.PlaybackSyncSignal
 import com.maxrave.domain.data.entities.analytics.PlaybackEventEntity
 import com.maxrave.domain.extension.beforeXDays
 import com.maxrave.domain.extension.now
@@ -32,6 +33,7 @@ internal class AnalyticsDatasource(
                 syncId = syncId,
             )
         syncRecorder.play(syncId)
+        PlaybackSyncSignal.notifyNewPlayback()
         return eventId
     }
 
