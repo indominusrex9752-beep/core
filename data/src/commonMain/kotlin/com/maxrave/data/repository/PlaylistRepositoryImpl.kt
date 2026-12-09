@@ -767,21 +767,25 @@ internal class PlaylistRepositoryImpl(
                 require(status in 200..299) { "YouTube rejected the playlist removal (HTTP $status)." }
                 // Keep the local setVideoId cache aligned. It stores one entry per video/playlist,
                 // so after deleting one duplicate it must point to another surviving copy.
-                val barePlaylistId = playlistId.removePrefix("VL")
-                localDataSource.deleteSetVideoId(videoId, barePlaylistId)
-                localDataSource.deleteSetVideoId(videoId, "VL$barePlaylistId")
-                youTube.getYouTubePlaylistFullTracksWithSetVideoId(barePlaylistId)
-                    .getOrNull()
-                    ?.firstOrNull { it.first.id == videoId }
-                    ?.let { remaining ->
-                        localDataSource.insertSetVideoId(
-                            SetVideoIdEntity(
-                                videoId = videoId,
-                                setVideoId = remaining.second,
-                                youtubePlaylistId = barePlaylistId,
-                            ),
-                        )
-                    }
+                runCatching {
+                    val barePlaylistId = playlistId.removePrefix("VL")
+                    localDataSource.deleteSetVideoId(videoId, barePlaylistId)
+                    localDataSource.deleteSetVideoId(videoId, "VL$barePlaylistId")
+                    youTube.getYouTubePlaylistFullTracksWithSetVideoId(barePlaylistId)
+                        .getOrNull()
+                        ?.firstOrNull { it.first.id == videoId }
+                        ?.let { remaining ->
+                            localDataSource.insertSetVideoId(
+                                SetVideoIdEntity(
+                                    videoId = videoId,
+                                    setVideoId = remaining.second,
+                                    youtubePlaylistId = barePlaylistId,
+                                ),
+                            )
+                        }
+                }.onFailure { error ->
+                    Logger.w("PlaylistRepository", "Unable to refresh cached setVideoId after removal: ${error.message}")
+                }
                 status
             }
         }
