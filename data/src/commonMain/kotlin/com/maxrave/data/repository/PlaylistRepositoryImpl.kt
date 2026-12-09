@@ -748,6 +748,53 @@ internal class PlaylistRepositoryImpl(
                 }
         }.flowOn(Dispatchers.IO)
 
+    override suspend fun getYouTubePlaylistFullTracksWithSetVideoId(
+        playlistId: String,
+    ): Result<List<Pair<Track, String>>> =
+        withContext(Dispatchers.IO) {
+            youTube.getYouTubePlaylistFullTracksWithSetVideoId(playlistId).map { entries ->
+                entries.map { (song, setVideoId) -> song.toTrack() to setVideoId }
+            }
+        }
+
+    override suspend fun removeYouTubePlaylistItem(
+        playlistId: String,
+        videoId: String,
+        setVideoId: String,
+    ): Result<Int> =
+        withContext(Dispatchers.IO) {
+            youTube.removeItemYouTubePlaylist(playlistId, videoId, setVideoId).mapCatching { status ->
+                require(status in 200..299) { "YouTube rejected the playlist removal (HTTP $status)." }
+                status
+            }
+        }
+
+    override suspend fun moveYouTubePlaylistItem(
+        playlistId: String,
+        setVideoId: String,
+        successorSetVideoId: String?,
+    ): Result<Int> =
+        withContext(Dispatchers.IO) {
+            youTube.movePlaylistItem(playlistId, setVideoId, successorSetVideoId).mapCatching { status ->
+                require(status in 200..299) { "YouTube rejected the playlist reorder (HTTP $status)." }
+                status
+            }
+        }
+
+    override suspend fun addYouTubePlaylistItem(
+        playlistId: String,
+        videoId: String,
+    ): Result<String> =
+        withContext(Dispatchers.IO) {
+            youTube.addPlaylistItem(playlistId, videoId).mapCatching { response ->
+                response.playlistEditResults
+                    .firstOrNull()
+                    ?.playlistEditVideoAddedResultData
+                    ?.setVideoId
+                    ?: error("YouTube did not return the new playlist entry ID.")
+            }
+        }
+
     override fun updateYourYouTubePlaylistTitle(
         playlistId: String,
         newTitle: String,
