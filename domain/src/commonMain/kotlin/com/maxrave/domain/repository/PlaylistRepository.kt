@@ -72,6 +72,36 @@ interface PlaylistRepository {
 
     fun getMixedForYou(): Flow<Resource<List<PlaylistsResult>>>
 
+    /**
+     * Loads every entry in a YouTube playlist together with its unique setVideoId.
+     * setVideoId is required because a playlist may contain the same video more than once.
+     */
+    suspend fun getYouTubePlaylistFullTracksWithSetVideoId(
+        playlistId: String,
+    ): Result<List<Pair<com.maxrave.domain.data.model.browse.album.Track, String>>>
+
+    /** Removes one exact playlist entry, including duplicate-video entries. */
+    suspend fun removeYouTubePlaylistItem(
+        playlistId: String,
+        videoId: String,
+        setVideoId: String,
+    ): Result<Int>
+
+    /**
+     * Moves one playlist entry before [successorSetVideoId], or to the end when it is null.
+     */
+    suspend fun moveYouTubePlaylistItem(
+        playlistId: String,
+        setVideoId: String,
+        successorSetVideoId: String?,
+    ): Result<Int>
+
+    /** Adds a video and returns the unique setVideoId assigned by YouTube. */
+    suspend fun addYouTubePlaylistItem(
+        playlistId: String,
+        videoId: String,
+    ): Result<String>
+
     fun updateYourYouTubePlaylistTitle(
         playlistId: String,
         newTitle: String,
