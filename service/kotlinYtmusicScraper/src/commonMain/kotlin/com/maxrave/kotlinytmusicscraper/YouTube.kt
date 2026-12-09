@@ -679,19 +679,20 @@ class YouTube {
             var continuation = response.getPlaylistContinuation()
             // A token seen twice would loop forever.
             val seenContinuations = mutableSetOf<String>()
-            while (continuation != null && seenContinuations.add(continuation)) {
-                // A page that fails ends the walk but keeps the pages already read, rather than
-                // failing the whole result.
+            while (continuation != null) {
+                // Editing requires a complete playlist. Never return a partial list as success:
+                // doing so would make a drag/drop index refer to the wrong remote entry.
+                check(seenContinuations.add(continuation)) {
+                    "YouTube returned a repeated playlist continuation token."
+                }
                 val continuationResponse =
-                    runCatching {
-                        ytMusic
-                            .browse(
-                                client = WEB_REMIX,
-                                setLogin = true,
-                                params = null,
-                                continuation = continuation,
-                            ).body<BrowseResponse>()
-                    }.getOrNull() ?: break
+                    ytMusic
+                        .browse(
+                            client = WEB_REMIX,
+                            setLogin = true,
+                            params = null,
+                            continuation = continuation,
+                        ).body<BrowseResponse>()
                 // Continuation pages carry their rows in a different shape from the first page:
                 // read with the first-page parser they yielded nothing, so every track past the
                 // first page (100) was missing.
