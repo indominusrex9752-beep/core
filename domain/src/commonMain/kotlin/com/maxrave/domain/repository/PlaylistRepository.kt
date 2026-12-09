@@ -80,6 +80,15 @@ interface PlaylistRepository {
         playlistId: String,
     ): Result<List<Pair<com.maxrave.domain.data.model.browse.album.Track, String>>>
 
+    /**
+     * Loads every playlist entry in the same order shown by the playlist page,
+     * while retaining each entry's unique setVideoId for safe remote edits.
+     */
+    suspend fun getYouTubePlaylistDisplayOrderedTracksWithSetVideoId(
+        playlistId: String,
+        viewString: String,
+    ): Result<List<Pair<com.maxrave.domain.data.model.browse.album.Track, String>>>
+
     /** Removes one exact playlist entry, including duplicate-video entries. */
     suspend fun removeYouTubePlaylistItem(
         playlistId: String,
