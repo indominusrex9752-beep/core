@@ -2206,6 +2206,18 @@ class YouTube {
         ytMusic.moveItemYouTubePlaylist(playlistId, setVideoId, movedSetVideoIdSuccessor).status.value
     }
 
+    /**
+     * Applies a complete playlist order in one YouTube edit request.
+     * [orderedSetVideoIds] must represent the exact desired top-to-bottom order.
+     */
+    suspend fun reorderPlaylistItems(
+        playlistId: String,
+        orderedSetVideoIds: List<String>,
+    ) = runCatching {
+        require(orderedSetVideoIds.isNotEmpty()) { "Playlist order cannot be empty." }
+        ytMusic.reorderYouTubePlaylistItems(playlistId, orderedSetVideoIds).status.value
+    }
+
     suspend fun editPlaylist(
         playlistId: String,
         title: String,
