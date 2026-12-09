@@ -96,6 +96,15 @@ interface PlaylistRepository {
         successorSetVideoId: String?,
     ): Result<Int>
 
+    /**
+     * Replaces the complete playlist order in one remote edit request.
+     * IDs must be unique and supplied in desired top-to-bottom order.
+     */
+    suspend fun reorderYouTubePlaylistItems(
+        playlistId: String,
+        orderedSetVideoIds: List<String>,
+    ): Result<Int>
+
     /** Adds a video and returns the unique setVideoId assigned by YouTube. */
     suspend fun addYouTubePlaylistItem(
         playlistId: String,
