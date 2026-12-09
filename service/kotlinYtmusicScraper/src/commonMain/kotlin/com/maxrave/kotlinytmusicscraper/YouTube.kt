@@ -672,7 +672,18 @@ class YouTube {
             val plId = if (playlistId.startsWith("VL")) playlistId else "VL$playlistId"
             // SongItem / SetVideoId
             val listPair = mutableListOf<Pair<SongItem, String>>()
-            val response = ytMusic.playlist(plId).body<BrowseResponse>()
+            // Use the same WEB_REMIX browse request and default sort as the playlist screen.
+            // The old playlist() helper adds params="wAEB", which can return a differently
+            // ordered/filtered view than getFullPlaylistData(). Fetching entry IDs from that
+            // alternate view and joining them to the displayed view made editing fail when
+            // the two responses did not contain exactly the same rows.
+            val response =
+                ytMusic
+                    .browse(
+                        client = WEB_REMIX,
+                        browseId = plId,
+                        setLogin = true,
+                    ).body<BrowseResponse>()
             listPair.addAll(
                 response.fromPlaylistToTrackWithSetVideoId(),
             )
