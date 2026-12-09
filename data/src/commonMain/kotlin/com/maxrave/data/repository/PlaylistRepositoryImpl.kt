@@ -802,6 +802,17 @@ internal class PlaylistRepositoryImpl(
             }
         }
 
+    override suspend fun reorderYouTubePlaylistItems(
+        playlistId: String,
+        orderedSetVideoIds: List<String>,
+    ): Result<Int> =
+        withContext(Dispatchers.IO) {
+            youTube.reorderPlaylistItems(playlistId, orderedSetVideoIds).mapCatching { status ->
+                require(status in 200..299) { "YouTube rejected the playlist reorder (HTTP $status)." }
+                status
+            }
+        }
+
     override suspend fun addYouTubePlaylistItem(
         playlistId: String,
         videoId: String,
