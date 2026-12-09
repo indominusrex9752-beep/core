@@ -758,22 +758,11 @@ internal class PlaylistRepositoryImpl(
         viewString: String,
     ): Result<List<Pair<Track, String>>> =
         withContext(Dispatchers.IO) {
-            runCatching {
-                val rawEntries = getYouTubePlaylistFullTracksWithSetVideoId(playlistId).getOrThrow()
-                val displayedTracks =
-                    getFullPlaylistData(playlistId, viewString).firstOrNull()?.data?.tracks
-                        ?: error("Couldn't load the playlist's displayed order.")
-                val entriesByVideoId = rawEntries.groupBy { it.first.videoId }.mapValues { it.value.toMutableList() }
-                val orderedEntries =
-                    displayedTracks.mapNotNull { displayedTrack ->
-                        val matchingEntries = entriesByVideoId[displayedTrack.videoId] ?: return@mapNotNull null
-                        if (matchingEntries.isEmpty()) null else matchingEntries.removeAt(0)
-                    }
-                require(orderedEntries.size == rawEntries.size) {
-                    "The displayed playlist order didn't match all editable YouTube entries."
-                }
-                orderedEntries
-            }
+            // The scraper now reads setVideoId values from the exact same WEB_REMIX browse
+            // response, sort mode, and continuation pages used by getFullPlaylistData().
+            // Do not join two independently fetched lists by videoId: duplicates are valid
+            // playlist entries, and one missing/unavailable row previously disabled every edit.
+            getYouTubePlaylistFullTracksWithSetVideoId(playlistId)
         }
 
     override suspend fun removeYouTubePlaylistItem(
