@@ -757,6 +757,29 @@ internal class PlaylistRepositoryImpl(
             }
         }
 
+    override suspend fun getYouTubePlaylistDisplayOrderedTracksWithSetVideoId(
+        playlistId: String,
+        viewString: String,
+    ): Result<List<Pair<Track, String>>> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val rawEntries = getYouTubePlaylistFullTracksWithSetVideoId(playlistId).getOrThrow()
+                val displayedTracks =
+                    getFullPlaylistData(playlistId, viewString).firstOrNull()?.data?.tracks
+                        ?: error("Couldn't load the playlist's displayed order.")
+                val entriesByVideoId = rawEntries.groupBy { it.first.videoId }.mapValues { it.value.toMutableList() }
+                val orderedEntries =
+                    displayedTracks.mapNotNull { displayedTrack ->
+                        val matchingEntries = entriesByVideoId[displayedTrack.videoId] ?: return@mapNotNull null
+                        if (matchingEntries.isEmpty()) null else matchingEntries.removeAt(0)
+                    }
+                require(orderedEntries.size == rawEntries.size) {
+                    "The displayed playlist order didn't match all editable YouTube entries."
+                }
+                orderedEntries
+            }
+        }
+
     override suspend fun removeYouTubePlaylistItem(
         playlistId: String,
         videoId: String,
