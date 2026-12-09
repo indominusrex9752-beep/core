@@ -387,39 +387,35 @@ internal class PlaylistRepositoryImpl(
                         Logger.d("getPlaylistData", "continueParam: $continueParam")
 //                        else {
 //                            var listTrack = playlistBrowse.tracks.toMutableList()
+                        val seenContinuations = mutableSetOf<String>()
                         while (continueParam != null) {
-                            youTube
-                                .customQuery(
+                            val currentContinuation = requireNotNull(continueParam)
+                            check(seenContinuations.add(currentContinuation)) {
+                                "YouTube returned a repeated displayed-playlist continuation token."
+                            }
+                            val values =
+                                youTube.customQuery(
                                     browseId = null,
-                                    continuation = continueParam,
+                                    continuation = currentContinuation,
                                     setLogin = true,
-                                ).onSuccess { values ->
-                                    Logger.d("getPlaylistData", "continue: $continueParam")
-                                    Logger.d(
-                                        "getPlaylistData",
-                                        "values: ${values.onResponseReceivedActions}",
-                                    )
-                                    val dataMore: List<SongItem> =
-                                        values.onResponseReceivedActions
-                                            ?.firstOrNull()
-                                            ?.appendContinuationItemsAction
-                                            ?.continuationItems
-                                            ?.apply {
-                                                Logger.w("getPlaylistData", "dataMore: ${this.size}")
-                                            }?.mapNotNull {
-                                                NextPage.fromMusicResponsiveListItemRenderer(
-                                                    it.musicResponsiveListItemRenderer ?: return@mapNotNull null,
-                                                )
-                                            } ?: emptyList()
-                                    listContent.addAll(dataMore.map { it.toTrack() })
-                                    continueParam =
-                                        values.getPlaylistContinuation()
-                                    count++
-                                }.onFailure {
-                                    Logger.e("getPlaylistData", "Error: ${it.message}")
-                                    continueParam = null
-                                    count++
+                                ).getOrElse { error ->
+                                    Logger.e("getPlaylistData", "Continuation request failed: ${error.message}")
+                                    throw error
                                 }
+                            Logger.d("getPlaylistData", "continue: $currentContinuation")
+                            val dataMore: List<SongItem> =
+                                values.onResponseReceivedActions
+                                    ?.firstOrNull()
+                                    ?.appendContinuationItemsAction
+                                    ?.continuationItems
+                                    ?.mapNotNull {
+                                        NextPage.fromMusicResponsiveListItemRenderer(
+                                            it.musicResponsiveListItemRenderer ?: return@mapNotNull null,
+                                        )
+                                    } ?: emptyList()
+                            listContent.addAll(dataMore.map { it.toTrack() })
+                            count++
+                            continueParam = values.getPlaylistContinuation()
                         }
                         Logger.d("getPlaylistData", "playlist final data: ${listContent.size}")
                         parsePlaylistData(header, data ?: emptyList(), playlistId, viewString)?.let { playlist ->
