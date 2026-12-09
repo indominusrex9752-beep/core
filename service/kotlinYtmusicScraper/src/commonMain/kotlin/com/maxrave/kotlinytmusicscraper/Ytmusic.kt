@@ -697,6 +697,35 @@ class Ytmusic {
         )
     }
 
+    /**
+     * Replaces a playlist's complete ordering in one edit request.
+     * Entries are moved from the end toward the beginning so each successor
+     * is already in its final position when the preceding entry is moved.
+     */
+    suspend fun reorderYouTubePlaylistItems(
+        playlistId: String,
+        orderedSetVideoIds: List<String>,
+    ) = httpClient.post("browse/edit_playlist") {
+        require(orderedSetVideoIds.distinct().size == orderedSetVideoIds.size) {
+            "Playlist entry IDs must be unique."
+        }
+        ytClient(WEB_REMIX, setLogin = true)
+        setBody(
+            EditPlaylistBody(
+                context = WEB_REMIX.toContext(locale, visitorData),
+                playlistId = playlistId.removePrefix("VL"),
+                actions =
+                    orderedSetVideoIds.indices.reversed().map { index ->
+                        EditPlaylistBody.Action(
+                            action = "ACTION_MOVE_VIDEO_BEFORE",
+                            setVideoId = orderedSetVideoIds[index],
+                            movedSetVideoIdSuccessor = orderedSetVideoIds.getOrNull(index + 1),
+                        )
+                    },
+            ),
+        )
+    }
+
     /***
      * SponsorBlock testing
      * @author maxrave-dev
