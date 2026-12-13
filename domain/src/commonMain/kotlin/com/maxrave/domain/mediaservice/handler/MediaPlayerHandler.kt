@@ -51,18 +51,26 @@ interface MediaPlayerHandler {
     fun sleepStart(minutes: Int)
 
     /** Stops at the end of the [count]th song, the one playing now being the first. A song skipped counts. */
-    fun sleepAfterSongs(count: Int)
+    fun sleepAfterSongs(count: Int) {
+        // Platform handlers without song-count timer support retain their existing timer behavior.
+    }
 
     /** Stops after the last song of the queue: no radio is added to it and Repeat all does not start it over. */
-    fun sleepAtQueueEnd()
+    fun sleepAtQueueEnd() {
+        // Platform handlers without queue-end timer support retain their existing timer behavior.
+    }
 
     fun sleepStop()
 
     /** The user asked for [videoId] itself, outside [loadMediaItem]: "Skip disliked songs" lets it play. */
-    fun onSongChosen(videoId: String)
+    fun onSongChosen(videoId: String) {
+        // Optional on platforms where automatic disliked-song filtering is not available.
+    }
 
     /** The user disliked [videoId] by hand: "Skip disliked songs" may now leave it even if they picked it themselves. */
-    fun onSongDisliked(videoId: String)
+    fun onSongDisliked(videoId: String) {
+        // Optional on platforms where automatic disliked-song filtering is not available.
+    }
 
     // Media management
     fun removeMediaItem(position: Int)
