@@ -80,11 +80,9 @@ object Telemetry {
      */
     fun playerErrorTags(error: PlayerError): Map<String, String> =
         devicePersona + appPersona +
-            listOfNotNull(
+            listOf(
                 "error_code" to error.errorCode.toString(),
                 "error_code_name" to error.errorCodeName,
-                error.httpCode?.let { "http_code" to it.toString() },
-                error.source?.let { "source" to it },
             )
 
     private fun attributesOf(extra: Array<out Pair<String, String>>): Map<String, String> =
