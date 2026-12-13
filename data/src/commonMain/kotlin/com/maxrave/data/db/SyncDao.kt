@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import androidx.room.Update
 import com.maxrave.domain.data.entities.AlbumEntity
 import com.maxrave.domain.data.entities.ArtistEntity
 import com.maxrave.domain.data.entities.LocalPlaylistEntity
@@ -341,6 +342,12 @@ interface SyncDao {
 
     @Query("SELECT COUNT(*) FROM playback_event WHERE syncId = :syncId")
     suspend fun eventCount(syncId: String): Int
+
+    @Query("SELECT * FROM playback_event WHERE syncId = :syncId LIMIT 1")
+    suspend fun getPlaybackEventBySyncId(syncId: String): PlaybackEventEntity?
+
+    @Update
+    suspend fun updatePlaybackEvent(event: PlaybackEventEntity)
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertEvent(event: PlaybackEventEntity): Long
