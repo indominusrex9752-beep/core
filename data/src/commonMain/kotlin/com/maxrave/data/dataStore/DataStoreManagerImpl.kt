@@ -31,6 +31,7 @@ import com.maxrave.logger.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
@@ -557,6 +558,33 @@ internal class DataStoreManagerImpl(
             settingsDataStore.edit { settings ->
                 settings[RADIO_AUDIO_ONLY] = if (audioOnly) TRUE else FALSE
             }
+        }
+    }
+
+    override val skipDislikedSongs: Flow<Boolean> =
+        settingsDataStore.data.map { preferences -> preferences[SKIP_DISLIKED_SONGS] == TRUE }.distinctUntilChanged()
+
+    override suspend fun setSkipDislikedSongs(skip: Boolean) {
+        withContext(Dispatchers.IO) {
+            settingsDataStore.edit { settings -> settings[SKIP_DISLIKED_SONGS] = if (skip) TRUE else FALSE }
+        }
+    }
+
+    override val pauseWhenMuted: Flow<Boolean> =
+        settingsDataStore.data.map { preferences -> preferences[PAUSE_WHEN_MUTED] == TRUE }.distinctUntilChanged()
+
+    override suspend fun setPauseWhenMuted(pause: Boolean) {
+        withContext(Dispatchers.IO) {
+            settingsDataStore.edit { settings -> settings[PAUSE_WHEN_MUTED] = if (pause) TRUE else FALSE }
+        }
+    }
+
+    override val resumeLongTracks: Flow<Boolean> =
+        settingsDataStore.data.map { preferences -> preferences[RESUME_LONG_TRACKS] != FALSE }.distinctUntilChanged()
+
+    override suspend fun setResumeLongTracks(resume: Boolean) {
+        withContext(Dispatchers.IO) {
+            settingsDataStore.edit { settings -> settings[RESUME_LONG_TRACKS] = if (resume) TRUE else FALSE }
         }
     }
 
@@ -1923,6 +1951,9 @@ internal class DataStoreManagerImpl(
         val WATCH_VIDEO_INSTEAD_OF_PLAYING_AUDIO =
             stringPreferencesKey("watch_video_instead_of_playing_audio")
         val RADIO_AUDIO_ONLY = stringPreferencesKey("radio_audio_only")
+        val SKIP_DISLIKED_SONGS = stringPreferencesKey("skip_disliked_songs")
+        val PAUSE_WHEN_MUTED = stringPreferencesKey("pause_when_muted")
+        val RESUME_LONG_TRACKS = stringPreferencesKey("resume_long_tracks")
         val VIDEO_QUALITY = stringPreferencesKey("video_quality")
         val PLAYER_VOLUME = floatPreferencesKey("player_volume")
         val SPDC = stringPreferencesKey("sp_dc")
