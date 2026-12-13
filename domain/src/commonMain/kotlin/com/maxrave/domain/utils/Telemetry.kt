@@ -83,7 +83,7 @@ object Telemetry {
             listOf(
                 "error_code" to error.errorCode.toString(),
                 "error_code_name" to error.errorCodeName,
-            )
+            ) + (error.source?.let { mapOf("stream_source" to it) } ?: emptyMap())
 
     private fun attributesOf(extra: Array<out Pair<String, String>>): Map<String, String> =
         devicePersona + appPersona + ("tv" to VERSION) + extra
