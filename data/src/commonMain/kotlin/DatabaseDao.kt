@@ -34,6 +34,7 @@ import com.maxrave.domain.data.entities.TranslatedLyricsEntity
 import com.maxrave.domain.data.entities.YourYouTubePlaylistList
 import com.maxrave.domain.data.entities.analytics.EventArtistEntity
 import com.maxrave.domain.data.entities.analytics.PlaybackEventEntity
+import com.maxrave.domain.data.entities.analytics.query.ArtistFirstPlay
 import com.maxrave.domain.data.entities.analytics.query.DecadeCount
 import com.maxrave.domain.data.entities.analytics.query.PlaybackSample
 import com.maxrave.domain.data.entities.analytics.query.SongPlaySample
@@ -1579,6 +1580,27 @@ interface DatabaseDao {
             "WHERE timestamp >= :from AND deviceId IS NULL",
     )
     suspend fun getSongPlaysSince(from: LocalDateTime): List<SongPlaySample>
+
+    /** All-device plays in chronological order for a calendar year. */
+    @Query(
+        "SELECT videoId, timestamp, durationSecond, listenedSecond FROM playback_event" +
+            " WHERE timestamp BETWEEN :startTimestamp AND :endTimestamp ORDER BY timestamp",
+    )
+    suspend fun getSongPlaysInRange(
+        startTimestamp: LocalDateTime,
+        endTimestamp: LocalDateTime,
+    ): List<SongPlaySample>
+
+    /** First play per credited artist within the requested span. */
+    @Query(
+        "SELECT channelId, MIN(timestamp) AS timestamp FROM event_artist" +
+            " WHERE timestamp BETWEEN :startTimestamp AND :endTimestamp AND channelId != ''" +
+            " GROUP BY channelId ORDER BY MIN(timestamp)",
+    )
+    suspend fun getArtistFirstPlaysInRange(
+        startTimestamp: LocalDateTime,
+        endTimestamp: LocalDateTime,
+    ): List<ArtistFirstPlay>
 
     @Query(
         "SELECT COUNT(DISTINCT videoId) FROM playback_event" +
