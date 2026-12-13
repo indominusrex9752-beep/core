@@ -254,6 +254,11 @@ internal class LocalDataSource(
         videoId: String,
     ) = databaseDao.updateVideoTypeSongEntity(videoType, videoId)
 
+    suspend fun updateSongLikeStatus(
+        likeStatus: String,
+        videoId: String,
+    ) = databaseDao.updateSongLikeStatus(likeStatus, videoId)
+
     suspend fun updateListenCount(videoId: String) = databaseDao.updateTotalPlayTime(videoId)
 
     suspend fun resetTotalPlayTime(videoId: String) = databaseDao.resetTotalPlayTime(videoId)
