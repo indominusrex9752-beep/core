@@ -79,7 +79,6 @@ import com.maxrave.domain.repository.SongRepository
 import com.maxrave.domain.repository.StreamRepository
 import com.maxrave.domain.utils.FilterState
 import com.maxrave.domain.utils.MusicVideoType
-import com.maxrave.domain.utils.REPLAY_MIX_PLAYLIST_ID
 import com.maxrave.domain.utils.Resource
 import com.maxrave.domain.utils.connectArtists
 import com.maxrave.domain.utils.isEndlessQueueId
@@ -810,9 +809,9 @@ internal class MediaServiceHandlerImpl(
             }
     }
 
-    /** The queue id the watch-time reports carry: none for the local Replay Mix, a made-up id. */
+    /** The queue id carried by YouTube watch-time reports. */
     private val reportedPlaylistId: String?
-        get() = queueData.value.data.playlistId?.takeUnless { it == REPLAY_MIX_PLAYLIST_ID }
+        get() = queueData.value.data.playlistId
 
     private fun initPlayback(
         playback: String?,
@@ -1685,10 +1684,9 @@ internal class MediaServiceHandlerImpl(
         } else if (
             // The sleep timer stops at the end of the list, so no radio after it.
             !sleepTimerState.value.atQueueEnd &&
-            (playlistId == REPLAY_MIX_PLAYLIST_ID || runBlocking { dataStoreManager.endlessQueue.first() } == TRUE)
+            runBlocking { dataStoreManager.endlessQueue.first() } == TRUE
         ) {
-            // Replay Mix is a radio: once its list runs out it goes on with the radio of its last
-            // track, whether or not Endless queue is on.
+            // Endless Queue extends a finite playlist with radio from its final track.
             Logger.w(TAG, "loadMore: Endless Queue")
             val lastTrack =
                 queueData.value.data.listTracks
