@@ -68,6 +68,26 @@ interface PlaylistRepository {
         viewString: String,
     ): Flow<Resource<Pair<PlaylistBrowse, String?>>>
 
+    /** Loads playlist entries with their unique YouTube entry IDs for precise edits. */
+    suspend fun getYouTubePlaylistDisplayOrderedTracksWithSetVideoId(
+        playlistId: String,
+        viewString: String,
+    ): Result<List<Pair<com.maxrave.domain.data.model.browse.album.Track, String>>>
+
+    /** Removes one exact playlist entry, including duplicate-video entries. */
+    suspend fun removeYouTubePlaylistItem(
+        playlistId: String,
+        videoId: String,
+        setVideoId: String,
+    ): Result<Int>
+
+    /** Moves one entry before [successorSetVideoId], or to the end when it is null. */
+    suspend fun moveYouTubePlaylistItem(
+        playlistId: String,
+        setVideoId: String,
+        successorSetVideoId: String?,
+    ): Result<Int>
+
     fun getLibraryPlaylist(): Flow<List<PlaylistsResult>?>
 
     fun getMixedForYou(): Flow<Resource<List<PlaylistsResult>>>

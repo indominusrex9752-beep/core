@@ -577,6 +577,61 @@ internal class PlaylistRepositoryImpl(
             }
         }.flowOn(Dispatchers.IO)
 
+    override suspend fun getYouTubePlaylistDisplayOrderedTracksWithSetVideoId(
+        playlistId: String,
+        viewString: String,
+    ): Result<List<Pair<Track, String>>> =
+        withContext(Dispatchers.IO) {
+            // Use the scraper's entry-aware result. Joining by videoId would lose duplicate entries.
+            youTube.getYouTubePlaylistFullTracksWithSetVideoId(playlistId).map { entries ->
+                entries.map { (song, setVideoId) -> song.toTrack() to setVideoId }
+            }
+        }
+
+    override suspend fun removeYouTubePlaylistItem(
+        playlistId: String,
+        videoId: String,
+        setVideoId: String,
+    ): Result<Int> =
+        withContext(Dispatchers.IO) {
+            youTube.removeItemYouTubePlaylist(playlistId, videoId, setVideoId).mapCatching { status ->
+                require(status in 200..299) { "YouTube rejected the playlist removal (HTTP $status)." }
+                // The local cache keeps one entry per video/playlist. Refresh it after removing one copy.
+                runCatching {
+                    val barePlaylistId = playlistId.removePrefix("VL")
+                    localDataSource.deleteSetVideoId(videoId, barePlaylistId)
+                    localDataSource.deleteSetVideoId(videoId, "VL$barePlaylistId")
+                    youTube.getYouTubePlaylistFullTracksWithSetVideoId(barePlaylistId)
+                        .getOrNull()
+                        ?.firstOrNull { it.first.id == videoId }
+                        ?.let { remaining ->
+                            localDataSource.insertSetVideoId(
+                                SetVideoIdEntity(
+                                    videoId = videoId,
+                                    setVideoId = remaining.second,
+                                    youtubePlaylistId = barePlaylistId,
+                                ),
+                            )
+                        }
+                }.onFailure { error ->
+                    Logger.w("PlaylistRepository", "Unable to refresh cached setVideoId after removal: ${error.message}")
+                }
+                status
+            }
+        }
+
+    override suspend fun moveYouTubePlaylistItem(
+        playlistId: String,
+        setVideoId: String,
+        successorSetVideoId: String?,
+    ): Result<Int> =
+        withContext(Dispatchers.IO) {
+            youTube.movePlaylistItem(playlistId, setVideoId, successorSetVideoId).mapCatching { status ->
+                require(status in 200..299) { "YouTube rejected the playlist reorder (HTTP $status)." }
+                status
+            }
+        }
+
     override fun getLibraryPlaylist(): Flow<List<PlaylistsResult>?> =
         flow {
             youTube
