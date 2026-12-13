@@ -382,6 +382,13 @@ interface DatabaseDao {
         videoId: String,
     ): Int
 
+    // Persist YouTube's rating for the playback-time disliked-song filter.
+    @Query("UPDATE song SET likeStatus = :likeStatus WHERE videoId = :videoId AND likeStatus != :likeStatus")
+    suspend fun updateSongLikeStatus(
+        likeStatus: String,
+        videoId: String,
+    ): Int
+
     // `resultType` doubles as the live marker (LIVE_RESULT_TYPE). insertSong is IGNORE, so a row
     // that already exists only learns it is live through these.
     @Query("UPDATE song SET resultType = '$LIVE_RESULT_TYPE' WHERE videoId = :videoId")
