@@ -349,6 +349,33 @@ interface SyncDao {
     @Update
     suspend fun updatePlaybackEvent(event: PlaybackEventEntity)
 
+    @Query("DELETE FROM event_artist WHERE eventId = :eventId")
+    suspend fun deleteEventArtists(eventId: Long)
+
+    /**
+     * Idempotent history import. A repeated sync_id updates the existing play instead of
+     * silently discarding fresher listened-time metadata, and its artist rows are replaced
+     * in the same transaction so retries cannot leave partial or stale artist attribution.
+     */
+    @Transaction
+    suspend fun upsertEventWithArtists(
+        event: PlaybackEventEntity,
+        channelIds: List<String>,
+    ) {
+        val existing = event.syncId?.let { getPlaybackEventBySyncId(it) }
+        val eventId = if (existing == null) {
+            insertEvent(event)
+        } else {
+            updatePlaybackEvent(event.copy(eventId = existing.eventId))
+            deleteEventArtists(existing.eventId)
+            existing.eventId
+        }
+        if (eventId == -1L) return
+        channelIds.distinct().forEach {
+            insertEventArtist(EventArtistEntity(eventId = eventId, channelId = it, timestamp = event.timestamp))
+        }
+    }
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertEvent(event: PlaybackEventEntity): Long
 
