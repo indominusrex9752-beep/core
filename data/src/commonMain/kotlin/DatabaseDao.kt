@@ -22,6 +22,7 @@ import com.maxrave.domain.data.entities.LyricsEntity
 import com.maxrave.domain.data.entities.NewFormatEntity
 import com.maxrave.domain.data.entities.NotificationEntity
 import com.maxrave.domain.data.entities.PairSongLocalPlaylist
+import com.maxrave.domain.data.entities.PlaybackPositionEntity
 import com.maxrave.domain.data.entities.PlaylistEntity
 import com.maxrave.domain.data.entities.PodcastWithEpisodes
 import com.maxrave.domain.data.entities.PodcastsEntity
@@ -1752,4 +1753,17 @@ interface DatabaseDao {
         insertAutoEqEntries(entries)
         upsertAutoEqIndexMeta(meta)
     }
+    // Playback resume positions for podcasts and long tracks.
+    @Query("SELECT * FROM playback_position")
+    fun getPlaybackPositions(): Flow<List<PlaybackPositionEntity>>
+
+    @Insert(onConflict = REPLACE)
+    suspend fun insertPlaybackPosition(position: PlaybackPositionEntity)
+
+    @Query("DELETE FROM playback_position WHERE videoId NOT IN (SELECT videoId FROM playback_position ORDER BY savedAt DESC LIMIT :limit)")
+    suspend fun keepNewestPlaybackPositions(limit: Int)
+
+    @Query("DELETE FROM playback_position WHERE videoId = :videoId")
+    suspend fun deletePlaybackPosition(videoId: String)
+
 }
