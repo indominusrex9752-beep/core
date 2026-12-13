@@ -162,6 +162,11 @@ interface MediaPlayerInterface {
      */
     var crossfadeSuppressed: Boolean
 
+    /** Holds crossfade off while the sleep timer waits for the current track to finish. */
+    var crossfadeHeldBySleepTimer: Boolean
+        get() = false
+        set(value) {}
+
     /**
      * `mediaId`s of the tracks that came from the album currently loaded in the queue, or empty
      * when the queue is not an album.
