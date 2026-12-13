@@ -552,19 +552,32 @@ internal class SongRepositoryImpl(
             }
         }.flowOn(Dispatchers.IO)
 
+    /**
+     * Stores YouTube's rating on the song row, where Skip disliked songs can read it before playback.
+     * The rating is external account state, not a SimpCloud library-sync mutation.
+     */
+    private suspend fun keepLikeStatus(
+        mediaId: String,
+        status: YouTubeLikeStatus,
+    ) {
+        localDataSource.updateSongLikeStatus(status.name, mediaId.removePrefix(MERGING_DATA_TYPE.VIDEO))
+    }
+
     override suspend fun getLikeStatus(videoId: String): Flow<YouTubeLikeStatus> =
         flow {
             runCatching {
                 youTube
                     .getLikedInfo(videoId)
                     .onSuccess {
-                        emit(
+                        val status =
                             when (it) {
                                 LikeStatus.LIKE -> YouTubeLikeStatus.LIKE
                                 LikeStatus.DISLIKE -> YouTubeLikeStatus.DISLIKE
                                 LikeStatus.INDIFFERENT -> YouTubeLikeStatus.INDIFFERENT
-                            },
-                        )
+                            }
+                        // A signed-out response is not authoritative and must not erase a stored dislike.
+                        if (dataStoreManager.loggedIn.first() == TRUE) keepLikeStatus(videoId, status)
+                        emit(status)
                     }.onFailure {
                         it.printStackTrace()
                         emit(YouTubeLikeStatus.INDIFFERENT)
@@ -580,6 +593,7 @@ internal class SongRepositoryImpl(
                         .addToLiked(mediaId)
                         .onSuccess {
                             Logger.d(TAG, "Liked -> Success: $it")
+                            if (it == 200) keepLikeStatus(mediaId, YouTubeLikeStatus.LIKE)
                             emit(it)
                         }.onFailure {
                             it.printStackTrace()
@@ -597,6 +611,7 @@ internal class SongRepositoryImpl(
                         .addToDisliked(mediaId)
                         .onSuccess {
                             Logger.d(TAG, "Disliked -> Success: $it")
+                            if (it == 200) keepLikeStatus(mediaId, YouTubeLikeStatus.DISLIKE)
                             emit(it)
                         }.onFailure {
                             it.printStackTrace()
@@ -614,6 +629,7 @@ internal class SongRepositoryImpl(
                         .removeFromLiked(mediaId)
                         .onSuccess {
                             Logger.d(TAG, "Liked -> Success: $it")
+                            if (it == 200) keepLikeStatus(mediaId, YouTubeLikeStatus.INDIFFERENT)
                             emit(it)
                         }.onFailure {
                             it.printStackTrace()
