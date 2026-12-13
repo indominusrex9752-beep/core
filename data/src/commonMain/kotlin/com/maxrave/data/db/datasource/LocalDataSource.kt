@@ -20,6 +20,7 @@ import com.maxrave.domain.data.entities.LyricsEntity
 import com.maxrave.domain.data.entities.NewFormatEntity
 import com.maxrave.domain.data.entities.NotificationEntity
 import com.maxrave.domain.data.entities.PairSongLocalPlaylist
+import com.maxrave.domain.data.entities.PlaybackPositionEntity
 import com.maxrave.domain.data.entities.PlaylistEntity
 import com.maxrave.domain.data.entities.PodcastsEntity
 import com.maxrave.domain.data.entities.QueueEntity
@@ -889,6 +890,19 @@ internal class LocalDataSource(
         entries: List<AutoEqEntryEntity>,
         meta: AutoEqIndexMetaEntity,
     ) = databaseDao.replaceAutoEqIndex(entries, meta)
+    fun getPlaybackPositions() = databaseDao.getPlaybackPositions()
+
+    /** Saves [position] and drops all but the [limit] saved last. */
+    suspend fun savePlaybackPosition(
+        position: PlaybackPositionEntity,
+        limit: Int,
+    ) {
+        databaseDao.insertPlaybackPosition(position)
+        databaseDao.keepNewestPlaybackPositions(limit)
+    }
+
+    suspend fun deletePlaybackPosition(videoId: String) = databaseDao.deletePlaybackPosition(videoId)
+
 }
 
 /**
