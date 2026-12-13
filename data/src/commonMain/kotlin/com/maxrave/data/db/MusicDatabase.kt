@@ -22,6 +22,7 @@ import com.maxrave.domain.data.entities.LyricsEntity
 import com.maxrave.domain.data.entities.NewFormatEntity
 import com.maxrave.domain.data.entities.NotificationEntity
 import com.maxrave.domain.data.entities.PairSongLocalPlaylist
+import com.maxrave.domain.data.entities.PlaybackPositionEntity
 import com.maxrave.domain.data.entities.PlaylistEntity
 import com.maxrave.domain.data.entities.PodcastsEntity
 import com.maxrave.domain.data.entities.QueueEntity
@@ -44,8 +45,9 @@ import com.maxrave.domain.data.entities.sync.SyncChangeEntity
         YourYouTubePlaylistList::class, PlaybackEventEntity::class, EventArtistEntity::class,
         AutoEqEntryEntity::class, AutoEqIndexMetaEntity::class, AutoEqCurveEntity::class,
         ArtistMotionEntity::class, SyncChangeEntity::class, DeletedLyricsEntity::class,
+        PlaybackPositionEntity::class,
     ],
-    version = 29,
+    version = 30,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 2, to = 3), AutoMigration(
@@ -107,7 +109,7 @@ import com.maxrave.domain.data.entities.sync.SyncChangeEntity
         AutoMigration(26, 28),
         AutoMigration(25, 28),
         // 29 adds deleted_lyrics, the lyrics the user deleted. One new table and nothing else.
-        AutoMigration(28, 29),
+        AutoMigration(28, 29), AutoMigration(29, 30),
         AutoMigration(27, 29),
         AutoMigration(26, 29),
     ],
