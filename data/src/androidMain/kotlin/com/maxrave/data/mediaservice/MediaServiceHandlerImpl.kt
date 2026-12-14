@@ -2900,10 +2900,11 @@ internal class MediaServiceHandlerImpl(
         currentPositionMillis: Long,
     ) {
         coroutineScope.launch {
+            // Playback events are the canonical local record used by both Insights and SimpCloud.
+            // Do not gate their creation on localTrackingEnabled: that switch must not suppress
+            // cloud playback history or leave SimpCloud with zero events to upload.
             val trackingEnabled = dataStoreManager.localTrackingEnabled.first() == TRUE
-            if (!trackingEnabled) {
-                return@launch
-            }
+            Logger.d(TAG, "Recording playback event for local Insights/SimpCloud (localTrackingEnabled=$trackingEnabled)")
             val percent = (currentPositionMillis / (song.durationSeconds * 1000f))
             Logger.w(TAG, "${song.title} - $currentPositionMillis ms listened, duration: ${song.durationSeconds * 1000} ms, percent: $percent")
             if (percent < 0.2f) {
