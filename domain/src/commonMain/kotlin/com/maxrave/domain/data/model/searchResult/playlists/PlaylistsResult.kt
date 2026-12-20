@@ -13,6 +13,8 @@ data class PlaylistsResult(
     val resultType: String,
     val thumbnails: List<Thumbnail>,
     val title: String,
+    /** True only for square music-playlist cards, not 16:9 video-playlist cards. */
+    val isMusicPlaylist: Boolean = false,
 ) : PlaylistType,
     SearchResultType {
     override fun playlistType(): PlaylistType.Type =
