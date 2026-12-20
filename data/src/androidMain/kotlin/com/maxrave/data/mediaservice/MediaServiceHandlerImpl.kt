@@ -126,7 +126,7 @@ import com.maxrave.ktorext.network.AppNetwork
 import com.maxrave.domain.data.entities.DownloadState
 
 private val TAG = "Media3ServiceHandlerImpl"
-private const val LISTENING_TRACKING_THRESHOLD_MS = 30_000L
+private const val LISTENING_TRACKING_MINIMUM_MS = 30_000L
 
 internal class MediaServiceHandlerImpl(
     private val dataStoreManager: DataStoreManager,
@@ -3005,10 +3005,9 @@ internal class MediaServiceHandlerImpl(
     }
 
     /**
-     * Writes one event only after 30 seconds of actual playback. The playhead is intentionally not
-     * consulted: seeking forward cannot qualify a track, and a paused or buffering interval adds no
-     * time. This is independent of the local listening-history display toggle so Insights retains
-     * its own playback events.
+     * Keeps V22's 20%-of-track qualification while retaining V23's 30-second minimum and
+     * real-playback clock. Seeking forward cannot qualify a track, and paused/buffering time adds
+     * nothing. This remains independent of the local listening-history display toggle.
      */
     private fun finishListeningPlayback(song: SongEntity?) {
         val currentSong =
@@ -3037,7 +3036,9 @@ internal class MediaServiceHandlerImpl(
                 listeningSessionVideoId = null
                 listeningSessionElapsedMs = 0L
                 listeningSessionLastTickMs = 0L
-                if (elapsed >= LISTENING_TRACKING_THRESHOLD_MS &&
+                val durationThresholdMs = currentSong.durationSeconds.toLong() * 200L
+                val qualificationThresholdMs = maxOf(LISTENING_TRACKING_MINIMUM_MS, durationThresholdMs)
+                if (elapsed >= qualificationThresholdMs &&
                     currentSong.durationSeconds > 0 &&
                     currentSong.videoId != dislikedSongs.unheardVideoId
                 ) {
