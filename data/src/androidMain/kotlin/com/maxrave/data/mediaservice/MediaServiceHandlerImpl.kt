@@ -1128,6 +1128,7 @@ internal class MediaServiceHandlerImpl(
             }
 
             PlayerEvent.Stop -> {
+                finishListeningPlayback(nowPlayingState.value.songEntity)
                 stopProgressUpdate()
                 player.stop()
                 _nowPlayingState.value = NowPlayingTrackState.initial()
