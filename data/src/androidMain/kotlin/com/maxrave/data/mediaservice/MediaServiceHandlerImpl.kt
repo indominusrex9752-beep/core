@@ -11,6 +11,7 @@ import android.media.AudioManager
 import android.media.audiofx.AudioEffect
 import android.media.audiofx.LoudnessEnhancer
 import android.os.Build
+import android.os.SystemClock
 import com.maxrave.common.ASC
 import com.maxrave.common.CUSTOM_ORDER
 import com.maxrave.common.Config.ALBUM_CLICK
@@ -125,6 +126,7 @@ import com.maxrave.ktorext.network.AppNetwork
 import com.maxrave.domain.data.entities.DownloadState
 
 private val TAG = "Media3ServiceHandlerImpl"
+private const val LISTENING_TRACKING_THRESHOLD_MS = 30_000L
 
 internal class MediaServiceHandlerImpl(
     private val dataStoreManager: DataStoreManager,
@@ -272,6 +274,13 @@ internal class MediaServiceHandlerImpl(
     private var getFormatJob: Job? = null
 
     private var progressJob: Job? = null
+
+    // Listening history measures real time spent playing, not the seekable playhead. This keeps
+    // pauses, buffering and seeks from inflating the 30-second qualification threshold.
+    private val listeningSessionLock = Any()
+    private var listeningSessionVideoId: String? = null
+    private var listeningSessionElapsedMs = 0L
+    private var listeningSessionLastTickMs = 0L
 
     private var bufferedJob: Job? = null
 
@@ -1028,6 +1037,7 @@ internal class MediaServiceHandlerImpl(
                 while (true) {
                     delay(tickIntervalMs)
                     longTrackResume.onTick()
+                    recordListeningPlaybackTick()
                     _simpleMediaState.value = SimpleMediaState.Progress(player.currentPosition)
                     sinceLastPositionSaveMs += tickIntervalMs
                     if (sinceLastPositionSaveMs >= positionPersistIntervalMs) {
@@ -2751,7 +2761,8 @@ internal class MediaServiceHandlerImpl(
                 discordRPC?.closeRPC()
             }
             discordRPC = null
-            // Save state first
+            // Save state and any qualified listening session before cancelling the service scope.
+            finishListeningPlayback(nowPlayingState.value.songEntity)
             mayBeSaveRecentSong(true)
             mayBeSavePlaybackState()
 
@@ -2837,6 +2848,7 @@ internal class MediaServiceHandlerImpl(
 
             PlayerConstants.STATE_ENDED -> {
                 _simpleMediaState.value = SimpleMediaState.Ended
+                finishListeningPlayback(nowPlayingState.value.songEntity)
                 Logger.d(TAG, "onPlaybackStateChanged: Ended")
             }
 
@@ -2861,6 +2873,7 @@ internal class MediaServiceHandlerImpl(
             startProgressUpdate()
             nowPlayingState.value.songEntity?.let { updateDiscordRpc(it) }
         } else {
+            pauseListeningPlayback()
             stopProgressUpdate()
             mayBeSaveRecentSong()
             saveLongTrackPosition()
@@ -2873,6 +2886,10 @@ internal class MediaServiceHandlerImpl(
     }
 
     override fun onSeeked(positionMs: Long) {
+        // Reset the monotonic baseline so the seek itself is never counted as listening time.
+        synchronized(listeningSessionLock) {
+            listeningSessionLastTickMs = if (player.isPlaying) SystemClock.elapsedRealtime() else 0L
+        }
         // System-panel / notification seeks bypass the handler and land straight on ExoPlayer;
         // refresh the RPC timestamps so Discord's progress bar follows the new position.
         if (player.isPlaying) {
@@ -2890,13 +2907,11 @@ internal class MediaServiceHandlerImpl(
     ) {
         Logger.w(TAG, "Checking current state before transition ${simpleMediaState.value}")
         val lastPlayed = nowPlayingState.value.songEntity
-        val currentState = simpleMediaState.value
-        if (currentState is SimpleMediaState.Progress &&
-            lastPlayed != null &&
-            lastPlayed.durationSeconds > 0 &&
-            lastPlayed.videoId != dislikedSongs.unheardVideoId
-        ) {
-            mayBeTrackingListeningLocal(lastPlayed, currentState.progress)
+        if (reason == PlayerConstants.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) {
+            // Queue restoration and playlist replacement are not a user listening transition.
+            resetListeningPlayback()
+        } else {
+            finishListeningPlayback(lastPlayed)
         }
         Logger.w(TAG, "Smooth Switching Transition Current Position: ${player.currentPosition}")
         mayBeNormalizeVolume()
@@ -2946,34 +2961,89 @@ internal class MediaServiceHandlerImpl(
         }
     }
 
-    private fun mayBeTrackingListeningLocal(
-        song: SongEntity,
-        currentPositionMillis: Long,
-    ) {
+    private fun recordListeningPlaybackTick() {
+        val song = nowPlayingState.value.songEntity ?: return
+        if (song.durationSeconds <= 0 || !player.isPlaying) {
+            pauseListeningPlayback()
+            return
+        }
+        val nowMs = SystemClock.elapsedRealtime()
+        synchronized(listeningSessionLock) {
+            if (listeningSessionVideoId != song.videoId) {
+                listeningSessionVideoId = song.videoId
+                listeningSessionElapsedMs = 0L
+                listeningSessionLastTickMs = nowMs
+            } else {
+                val lastTick = listeningSessionLastTickMs
+                if (lastTick > 0L) {
+                    listeningSessionElapsedMs += (nowMs - lastTick).coerceAtLeast(0L)
+                }
+                listeningSessionLastTickMs = nowMs
+            }
+        }
+    }
+
+    /** Flushes the active interval without counting the paused/buffering gap. */
+    private fun pauseListeningPlayback() {
+        val nowMs = SystemClock.elapsedRealtime()
+        synchronized(listeningSessionLock) {
+            val lastTick = listeningSessionLastTickMs
+            if (lastTick > 0L) {
+                listeningSessionElapsedMs += (nowMs - lastTick).coerceAtLeast(0L)
+            }
+            listeningSessionLastTickMs = 0L
+        }
+    }
+
+    private fun resetListeningPlayback() {
+        synchronized(listeningSessionLock) {
+            listeningSessionVideoId = null
+            listeningSessionElapsedMs = 0L
+            listeningSessionLastTickMs = 0L
+        }
+    }
+
+    /**
+     * Writes one event only after 30 seconds of actual playback. The playhead is intentionally not
+     * consulted: seeking forward cannot qualify a track, and a paused or buffering interval adds no
+     * time. This is independent of the local listening-history display toggle so Insights retains
+     * its own playback events.
+     */
+    private fun finishListeningPlayback(song: SongEntity?) {
+        val listenedSeconds =
+            synchronized(listeningSessionLock) {
+                if (song == null || listeningSessionVideoId != song.videoId) {
+                    listeningSessionVideoId = null
+                    listeningSessionElapsedMs = 0L
+                    listeningSessionLastTickMs = 0L
+                    return@synchronized null
+                }
+                val nowMs = SystemClock.elapsedRealtime()
+                val lastTick = listeningSessionLastTickMs
+                if (lastTick > 0L) {
+                    listeningSessionElapsedMs += (nowMs - lastTick).coerceAtLeast(0L)
+                }
+                val elapsed = listeningSessionElapsedMs
+                listeningSessionVideoId = null
+                listeningSessionElapsedMs = 0L
+                listeningSessionLastTickMs = 0L
+                if (elapsed >= LISTENING_TRACKING_THRESHOLD_MS &&
+                    song.durationSeconds > 0 &&
+                    song.videoId != dislikedSongs.unheardVideoId
+                ) {
+                    (elapsed / 1000L).coerceAtMost(song.durationSeconds.toLong())
+                } else {
+                    null
+                }
+            } ?: return
         coroutineScope.launch {
-            val trackingEnabled = dataStoreManager.localTrackingEnabled.first() == TRUE
-            if (!trackingEnabled) {
-                return@launch
-            }
-            val percent = (currentPositionMillis / (song.durationSeconds * 1000f))
-            Logger.w(TAG, "${song.title} - $currentPositionMillis ms listened, duration: ${song.durationSeconds * 1000} ms, percent: $percent")
-            if (percent < 0.2f) {
-                Logger.d(TAG, "Not enough listening time for ${song.title}, skipping tracking")
-                return@launch
-            }
-            Logger.d(TAG, "Tracking listening for ${song.title} at position $currentPositionMillis ms")
             analyticsRepository
                 .insertPlaybackEvent(
                     videoId = song.videoId,
                     channelIds = song.artistId ?: emptyList(),
                     albumBrowseId = song.albumId,
                     durationSecond = song.durationSeconds.toLong(),
-                    listenedSecond =
-                        if (percent >= 0.8f) {
-                            song.durationSeconds.toLong()
-                        } else {
-                            (currentPositionMillis / 1000)
-                        },
+                    listenedSecond = listenedSeconds,
                 ).collect {
                     Logger.d(TAG, "Inserted playback event for ${song.title}: $it")
                 }
