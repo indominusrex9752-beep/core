@@ -9,9 +9,7 @@ internal fun parseLibraryPlaylist(input: List<GridRenderer.Item>): List<Playlist
     if (input.isNotEmpty()) {
         for (i in input.indices) {
             input[i].musicTwoRowItemRenderer?.let {
-                // Only true music-playlist pages qualify. Category/resultType are empty in
-                // this library response, so use the scraper's page-type + aspect-ratio classifier.
-                if (it.isPlaylist && it.navigationEndpoint?.browseEndpoint?.browseId != null) {
+                if (it.navigationEndpoint?.browseEndpoint?.browseId != null) {
                     list.add(
                         PlaylistsResult(
                             author =
@@ -34,6 +32,7 @@ internal fun parseLibraryPlaylist(input: List<GridRenderer.Item>): List<Playlist
                                     ?.runs
                                     ?.get(0)
                                     ?.text ?: "",
+                            isMusicPlaylist = it.isPlaylist,
                         ),
                     )
                 }
@@ -44,9 +43,7 @@ internal fun parseLibraryPlaylist(input: List<GridRenderer.Item>): List<Playlist
 }
 
 internal fun parseNextLibraryPlaylist(input: List<MusicTwoRowItemRenderer>): List<PlaylistsResult> =
-    input.filter {
-        it.isPlaylist && it.navigationEndpoint?.browseEndpoint?.browseId != null
-    }.map {
+    input.map {
         PlaylistsResult(
             author =
                 it.subtitle
@@ -68,5 +65,6 @@ internal fun parseNextLibraryPlaylist(input: List<MusicTwoRowItemRenderer>): Lis
                     ?.runs
                     ?.get(0)
                     ?.text ?: "",
+            isMusicPlaylist = it.isPlaylist,
         )
     }
