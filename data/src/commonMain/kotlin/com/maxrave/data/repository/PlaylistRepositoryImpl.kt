@@ -911,6 +911,9 @@ internal class PlaylistRepositoryImpl(
                         emit(Resource.Error("YouTube rejected the removal (HTTP $status)"))
                     }
                 }.onFailure { error ->
+                    // A timeout can arrive after YouTube accepted the mutation. Re-read the
+                    // authoritative order before reporting the failure to the screen.
+                    refreshCachedYouTubePlaylistEntries(playlistId)
                     emit(Resource.Error(error.message ?: "Unable to remove song"))
                 }
         }.flowOn(Dispatchers.IO)
@@ -930,6 +933,7 @@ internal class PlaylistRepositoryImpl(
                         emit(Resource.Error("YouTube rejected the move (HTTP $status)"))
                     }
                 }.onFailure { error ->
+                    refreshCachedYouTubePlaylistEntries(playlistId)
                     emit(Resource.Error(error.message ?: "Unable to move playlist song"))
                 }
         }.flowOn(Dispatchers.IO)
