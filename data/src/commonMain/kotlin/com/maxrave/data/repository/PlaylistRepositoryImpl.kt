@@ -876,7 +876,7 @@ internal class PlaylistRepositoryImpl(
     private suspend fun refreshCachedYouTubePlaylistEntries(playlistId: String) {
         youTube.getYouTubePlaylistFullTracksWithSetVideoId(playlistId).onSuccess { entries ->
             localDataSource.getPlaylist(playlistId)?.let { cached ->
-                val authoritativeIds = entries.map { it.first.videoId }
+                val authoritativeIds = entries.map { it.first.id }
                 localDataSource.insertAndReplacePlaylist(
                     cached.copy(tracks = authoritativeIds, trackCount = authoritativeIds.size),
                 )
