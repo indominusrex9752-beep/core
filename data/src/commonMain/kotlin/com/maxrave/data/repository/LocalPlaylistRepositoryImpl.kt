@@ -936,24 +936,54 @@ internal class LocalPlaylistRepositoryImpl(
                 }
             // Do not create another copy when the same video is already present. setVideoId is
             // entry-specific, but duplicate prevention is intentionally based on videoId count.
-            if (currentEntries.any { it.first.id == videoId }) {
+            val existingVideoCount = currentEntries.count { it.first.id == videoId }
+            if (existingVideoCount > 0) {
                 emit(LocalResource.Success("Song is already in this playlist"))
                 return@flow
             }
             youTube
                 .addPlaylistItem(verifiedPlaylistId, videoId)
-                .onSuccess {
-                    if (it.playlistEditResults.isNotEmpty()) {
-                        for (playlistEditResult in it.playlistEditResults) {
+                .onSuccess { response ->
+                    val addedEntries = response.playlistEditResults.map { it.playlistEditVideoAddedResultData }
+                    if (addedEntries.isNotEmpty()) {
+                        addedEntries.forEach { added ->
                             localDataSource.insertSetVideoId(
                                 SetVideoIdEntity(
-                                    videoId = playlistEditResult.playlistEditVideoAddedResultData.videoId,
-                                    setVideoId = playlistEditResult.playlistEditVideoAddedResultData.setVideoId,
+                                    videoId = added.videoId,
+                                    setVideoId = added.setVideoId,
                                     youtubePlaylistId = youtubePlaylistId.removePrefix("VL"),
                                 ),
                             )
                         }
-                        emit(LocalResource.Success(it.status))
+                        val newSetVideoId = addedEntries.firstOrNull { it.videoId == videoId }?.setVideoId
+                        val firstExistingSetVideoId = currentEntries.firstOrNull()?.second
+                        if (newSetVideoId != null && firstExistingSetVideoId != null) {
+                            val promotion = youTube.movePlaylistItem(
+                                playlistId = verifiedPlaylistId,
+                                setVideoId = newSetVideoId,
+                                movedSetVideoIdSuccessor = firstExistingSetVideoId,
+                            )
+                            val promotionStatus = promotion.getOrNull()
+                            if (promotionStatus !in 200..299) {
+                                // The add may have succeeded even when promotion failed or timed out.
+                                // Refresh the exact entry mapping from YouTube rather than guessing.
+                                youTube.getYouTubePlaylistFullTracksWithSetVideoId(verifiedPlaylistId)
+                                    .getOrNull()
+                                    ?.firstOrNull { it.first.id == videoId }
+                                    ?.let { actual ->
+                                        localDataSource.insertSetVideoId(
+                                            SetVideoIdEntity(
+                                                videoId = videoId,
+                                                setVideoId = actual.second,
+                                                youtubePlaylistId = youtubePlaylistId.removePrefix("VL"),
+                                            ),
+                                        )
+                                    }
+                                emit(LocalResource.Error("Added to playlist, but could not move it to the top"))
+                                return@onSuccess
+                            }
+                        }
+                        emit(LocalResource.Success(response.status))
                     } else {
                         emit(LocalResource.Error("FAILED"))
                     }
