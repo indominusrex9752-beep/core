@@ -873,6 +873,62 @@ internal class PlaylistRepositoryImpl(
                 }
         }.flowOn(Dispatchers.IO)
 
+    override fun getYouTubePlaylistFullTracksWithSetVideoId(
+        playlistId: String,
+    ): Flow<Resource<List<Pair<Track, String>>>> =
+        flow {
+            youTube.getYouTubePlaylistFullTracksWithSetVideoId(playlistId)
+                .onSuccess { entries ->
+                    emit(Resource.Success(entries.map { (song, setVideoId) -> song.toTrack() to setVideoId }))
+                }.onFailure { error ->
+                    emit(Resource.Error(error.message ?: "Unable to load playlist entries"))
+                }
+        }.flowOn(Dispatchers.IO)
+
+    override fun removeYouTubePlaylistItem(
+        playlistId: String,
+        videoId: String,
+        setVideoId: String,
+    ): Flow<Resource<String>> =
+        flow {
+            youTube.removeItemYouTubePlaylist(playlistId, videoId, setVideoId)
+                .onSuccess { status ->
+                    if (status in 200..299) {
+                        localDataSource.getPlaylist(playlistId)?.let { cached ->
+                            val updatedTracks = cached.tracks.orEmpty().toMutableList()
+                            updatedTracks.remove(videoId)
+                            localDataSource.insertAndReplacePlaylist(
+                                cached.copy(tracks = updatedTracks, trackCount = updatedTracks.size),
+                            )
+                        }
+                        localDataSource.deleteSetVideoId(videoId, playlistId.removePrefix("VL"))
+                        emit(Resource.Success("Song removed from playlist"))
+                    } else {
+                        emit(Resource.Error("YouTube rejected the removal (HTTP $status)"))
+                    }
+                }.onFailure { error ->
+                    emit(Resource.Error(error.message ?: "Unable to remove song"))
+                }
+        }.flowOn(Dispatchers.IO)
+
+    override fun moveYouTubePlaylistItem(
+        playlistId: String,
+        setVideoId: String,
+        successorSetVideoId: String?,
+    ): Flow<Resource<String>> =
+        flow {
+            youTube.movePlaylistItem(playlistId, setVideoId, successorSetVideoId)
+                .onSuccess { status ->
+                    if (status in 200..299) {
+                        emit(Resource.Success("Playlist order updated"))
+                    } else {
+                        emit(Resource.Error("YouTube rejected the move (HTTP $status)"))
+                    }
+                }.onFailure { error ->
+                    emit(Resource.Error(error.message ?: "Unable to move playlist song"))
+                }
+        }.flowOn(Dispatchers.IO)
+
     override fun updateYourYouTubePlaylistTitle(
         playlistId: String,
         newTitle: String,
