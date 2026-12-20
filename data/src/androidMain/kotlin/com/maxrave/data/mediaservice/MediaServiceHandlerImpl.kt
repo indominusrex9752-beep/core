@@ -3011,9 +3011,18 @@ internal class MediaServiceHandlerImpl(
      * its own playback events.
      */
     private fun finishListeningPlayback(song: SongEntity?) {
+        val currentSong =
+            song ?: run {
+                synchronized(listeningSessionLock) {
+                    listeningSessionVideoId = null
+                    listeningSessionElapsedMs = 0L
+                    listeningSessionLastTickMs = 0L
+                }
+                return
+            }
         val listenedSeconds =
             synchronized(listeningSessionLock) {
-                if (song == null || listeningSessionVideoId != song.videoId) {
+                if (listeningSessionVideoId != currentSong.videoId) {
                     listeningSessionVideoId = null
                     listeningSessionElapsedMs = 0L
                     listeningSessionLastTickMs = 0L
@@ -3029,10 +3038,10 @@ internal class MediaServiceHandlerImpl(
                 listeningSessionElapsedMs = 0L
                 listeningSessionLastTickMs = 0L
                 if (elapsed >= LISTENING_TRACKING_THRESHOLD_MS &&
-                    song.durationSeconds > 0 &&
-                    song.videoId != dislikedSongs.unheardVideoId
+                    currentSong.durationSeconds > 0 &&
+                    currentSong.videoId != dislikedSongs.unheardVideoId
                 ) {
-                    (elapsed / 1000L).coerceAtMost(song.durationSeconds.toLong())
+                    (elapsed / 1000L).coerceAtMost(currentSong.durationSeconds.toLong())
                 } else {
                     null
                 }
@@ -3040,13 +3049,13 @@ internal class MediaServiceHandlerImpl(
         coroutineScope.launch {
             analyticsRepository
                 .insertPlaybackEvent(
-                    videoId = song.videoId,
-                    channelIds = song.artistId ?: emptyList(),
-                    albumBrowseId = song.albumId,
-                    durationSecond = song.durationSeconds.toLong(),
+                    videoId = currentSong.videoId,
+                    channelIds = currentSong.artistId ?: emptyList(),
+                    albumBrowseId = currentSong.albumId,
+                    durationSecond = currentSong.durationSeconds.toLong(),
                     listenedSecond = listenedSeconds,
                 ).collect {
-                    Logger.d(TAG, "Inserted playback event for ${song.title}: $it")
+                    Logger.d(TAG, "Inserted playback event for ${currentSong.title}: $it")
                 }
         }
     }
