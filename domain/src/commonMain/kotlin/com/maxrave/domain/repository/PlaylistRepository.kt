@@ -79,6 +79,20 @@ interface PlaylistRepository {
 
     fun getMixedForYou(): Flow<Resource<List<PlaylistsResult>>>
 
+    fun getYouTubePlaylistFullTracksWithSetVideoId(playlistId: String): Flow<Resource<List<Pair<com.maxrave.domain.data.model.browse.album.Track, String>>>>
+
+    fun removeYouTubePlaylistItem(
+        playlistId: String,
+        videoId: String,
+        setVideoId: String,
+    ): Flow<Resource<String>>
+
+    fun moveYouTubePlaylistItem(
+        playlistId: String,
+        setVideoId: String,
+        successorSetVideoId: String?,
+    ): Flow<Resource<String>>
+
     fun updateYourYouTubePlaylistTitle(
         playlistId: String,
         newTitle: String,
