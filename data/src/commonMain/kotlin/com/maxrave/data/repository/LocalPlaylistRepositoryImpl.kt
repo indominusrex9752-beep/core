@@ -928,8 +928,20 @@ internal class LocalPlaylistRepositoryImpl(
     ): Flow<LocalResource<String>> =
         flow {
             emit(LocalResource.Loading())
+            val verifiedPlaylistId = youtubePlaylistId.verifyYouTubePlaylistId()
+            val currentEntries =
+                youTube.getYouTubePlaylistFullTracksWithSetVideoId(verifiedPlaylistId).getOrElse { error ->
+                    emit(LocalResource.Error("Could not verify the playlist. Song was not added: ${error.message}"))
+                    return@flow
+                }
+            // Do not create another copy when the same video is already present. setVideoId is
+            // entry-specific, but duplicate prevention is intentionally based on videoId count.
+            if (currentEntries.any { it.first.id == videoId }) {
+                emit(LocalResource.Success("Song is already in this playlist"))
+                return@flow
+            }
             youTube
-                .addPlaylistItem(youtubePlaylistId.verifyYouTubePlaylistId(), videoId)
+                .addPlaylistItem(verifiedPlaylistId, videoId)
                 .onSuccess {
                     if (it.playlistEditResults.isNotEmpty()) {
                         for (playlistEditResult in it.playlistEditResults) {
