@@ -53,6 +53,31 @@ data class MusicTwoRowItemRenderer(
                 ?.pageType ==
                 MUSIC_PAGE_TYPE_PLAYLIST &&
                 aspectRatio != "MUSIC_TWO_ROW_ITEM_THUMBNAIL_ASPECT_RATIO_RECTANGLE_16_9"
+
+    /**
+     * A library playlist card with square artwork. If YouTube omits aspectRatio, use the actual
+     * thumbnail dimensions rather than treating a missing value as proof that it is a music list.
+     */
+    val isMusicPlaylist: Boolean
+        get() {
+            val pageType =
+                navigationEndpoint
+                    ?.browseEndpoint
+                    ?.browseEndpointContextSupportedConfigs
+                    ?.browseEndpointContextMusicConfig
+                    ?.pageType
+            val squareArtwork =
+                aspectRatio?.let {
+                    it != "MUSIC_TWO_ROW_ITEM_THUMBNAIL_ASPECT_RATIO_RECTANGLE_16_9"
+                } ?: thumbnailRenderer
+                    ?.musicThumbnailRenderer
+                    ?.thumbnail
+                    ?.thumbnails
+                    ?.firstOrNull()
+                    ?.let { it.height == it.width }
+                    ?: false
+            return pageType == MUSIC_PAGE_TYPE_PLAYLIST && squareArtwork
+        }
     val isAlbum: Boolean
         get() =
             navigationEndpoint
