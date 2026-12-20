@@ -3036,9 +3036,9 @@ internal class MediaServiceHandlerImpl(
                 listeningSessionVideoId = null
                 listeningSessionElapsedMs = 0L
                 listeningSessionLastTickMs = 0L
-                val durationThresholdMs = currentSong.durationSeconds.toLong() * 200L
-                val qualificationThresholdMs = maxOf(LISTENING_TRACKING_MINIMUM_MS, durationThresholdMs)
-                if (elapsed >= qualificationThresholdMs &&
+                // Match the established Insights qualification: count a play after
+                // 30 seconds of actual playback, independent of track length.
+                if (elapsed >= LISTENING_TRACKING_MINIMUM_MS &&
                     currentSong.durationSeconds > 0 &&
                     currentSong.videoId != dislikedSongs.unheardVideoId
                 ) {
