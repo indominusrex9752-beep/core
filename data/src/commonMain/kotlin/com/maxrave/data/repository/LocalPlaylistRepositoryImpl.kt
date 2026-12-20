@@ -964,21 +964,28 @@ internal class LocalPlaylistRepositoryImpl(
                                 movedSetVideoIdSuccessor = firstExistingSetVideoId,
                             )
                             val promotionStatus = promotion.getOrNull()
+                            // Always reconcile after the move attempt. A timeout can happen after
+                            // YouTube has already applied the move, so its order is authoritative.
+                            val authoritativeEntries =
+                                youTube.getYouTubePlaylistFullTracksWithSetVideoId(verifiedPlaylistId).getOrNull()
+                            authoritativeEntries?.let { entries ->
+                                localDataSource.getPlaylist(verifiedPlaylistId)?.let { cached ->
+                                    val authoritativeIds = entries.map { it.first.id }
+                                    localDataSource.insertAndReplacePlaylist(
+                                        cached.copy(tracks = authoritativeIds, trackCount = authoritativeIds.size),
+                                    )
+                                }
+                                entries.firstOrNull { it.first.id == videoId }?.let { actual ->
+                                    localDataSource.insertSetVideoId(
+                                        SetVideoIdEntity(
+                                            videoId = videoId,
+                                            setVideoId = actual.second,
+                                            youtubePlaylistId = youtubePlaylistId.removePrefix("VL"),
+                                        ),
+                                    )
+                                }
+                            }
                             if (promotionStatus !in 200..299) {
-                                // The add may have succeeded even when promotion failed or timed out.
-                                // Refresh the exact entry mapping from YouTube rather than guessing.
-                                youTube.getYouTubePlaylistFullTracksWithSetVideoId(verifiedPlaylistId)
-                                    .getOrNull()
-                                    ?.firstOrNull { it.first.id == videoId }
-                                    ?.let { actual ->
-                                        localDataSource.insertSetVideoId(
-                                            SetVideoIdEntity(
-                                                videoId = videoId,
-                                                setVideoId = actual.second,
-                                                youtubePlaylistId = youtubePlaylistId.removePrefix("VL"),
-                                            ),
-                                        )
-                                    }
                                 emit(LocalResource.Error("Added to playlist, but could not move it to the top"))
                                 return@onSuccess
                             }
