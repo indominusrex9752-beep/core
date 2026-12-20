@@ -1378,13 +1378,13 @@ interface DatabaseDao {
 
     // "Recently played" lists this device's own plays only (deviceId is null on them): plays library
     // sync brought in from the other device count in Analytics and Wrapped, never here.
-    @Query("SELECT * FROM playback_event WHERE deviceId IS NULL AND listenedSecond >= 30 AND durationSecond > 0 AND durationSecond > 0 ORDER BY timestamp DESC LIMIT :limit OFFSET :offset")
+    @Query("SELECT * FROM playback_event WHERE deviceId IS NULL AND listenedSecond >= 30 AND durationSecond > 0 ORDER BY timestamp DESC LIMIT :limit OFFSET :offset")
     suspend fun getPlaybackEventsByOffset(
         offset: Int,
         limit: Int,
     ): List<PlaybackEventEntity>
 
-    @Query("SELECT * FROM playback_event WHERE timestamp > :cutoffTimestamp AND listenedSecond >= 30 AND durationSecond > 0 AND durationSecond > 0 ORDER BY timestamp DESC LIMIT :limit OFFSET :offset")
+    @Query("SELECT * FROM playback_event WHERE timestamp > :cutoffTimestamp AND listenedSecond >= 30 AND durationSecond > 0 ORDER BY timestamp DESC LIMIT :limit OFFSET :offset")
     suspend fun getPlaybackEventsByOffsetAndTimestamp(
         offset: Int,
         limit: Int,
@@ -1637,7 +1637,7 @@ interface DatabaseDao {
 
     @Query(
         "SELECT ea.channelId, COUNT(*) AS playCount FROM event_artist ea JOIN playback_event pe ON pe.eventId = ea.eventId" +
-            " WHERE ea.timestamp BETWEEN :startTimestamp AND :endTimestamp AND pe.listenedSecond >= 30 AND pe.durationSecond > 0 AND durationSecond > 0" +
+            " WHERE ea.timestamp BETWEEN :startTimestamp AND :endTimestamp AND pe.listenedSecond >= 30 AND pe.durationSecond > 0" +
             " GROUP BY ea.channelId" + " ORDER BY playCount DESC" +
             " LIMIT 100",
     )
@@ -1657,7 +1657,7 @@ interface DatabaseDao {
     @Query(
         "SELECT ea.channelId, COUNT(*) AS playCount, SUM(pe.listenedSecond) AS totalListeningTime" +
             " FROM event_artist ea JOIN playback_event pe ON pe.eventId = ea.eventId" +
-            " WHERE ea.timestamp BETWEEN :startTimestamp AND :endTimestamp AND pe.listenedSecond >= 30 AND pe.durationSecond > 0 AND durationSecond > 0" +
+            " WHERE ea.timestamp BETWEEN :startTimestamp AND :endTimestamp AND pe.listenedSecond >= 30 AND pe.durationSecond > 0" +
             " GROUP BY ea.channelId" + " ORDER BY playCount DESC" +
             " LIMIT 100",
     )
@@ -1685,7 +1685,7 @@ interface DatabaseDao {
     @Query("SELECT COUNT(*) FROM playback_event WHERE listenedSecond >= 30 AND durationSecond > 0")
     suspend fun getTotalPlaybackEventCount(): Long
 
-    @Query("SELECT COUNT(*) FROM event_artist ea JOIN playback_event pe ON pe.eventId = ea.eventId WHERE pe.listenedSecond >= 30 AND pe.durationSecond > 0 AND durationSecond > 0")
+    @Query("SELECT COUNT(*) FROM event_artist ea JOIN playback_event pe ON pe.eventId = ea.eventId WHERE pe.listenedSecond >= 30 AND pe.durationSecond > 0")
     suspend fun getTotalEventArtistCount(): Long
 
     @Query("SELECT SUM(listenedSecond) FROM playback_event WHERE listenedSecond >= 30 AND durationSecond > 0")
@@ -1723,7 +1723,7 @@ interface DatabaseDao {
     @Query(
         "SELECT pe.videoId AS videoId, COUNT(*) AS plays, s.videoId IS NOT NULL AS hasSong, s.genres AS genres" +
             " FROM playback_event pe LEFT JOIN song s ON s.videoId = pe.videoId" +
-            " WHERE pe.timestamp BETWEEN :startTimestamp AND :endTimestamp AND pe.listenedSecond >= 30 AND pe.durationSecond > 0 AND durationSecond > 0" +
+            " WHERE pe.timestamp BETWEEN :startTimestamp AND :endTimestamp AND pe.listenedSecond >= 30 AND pe.durationSecond > 0" +
             " GROUP BY pe.videoId ORDER BY plays DESC",
     )
     suspend fun getSongPlaysWithGenresInRange(
@@ -1735,7 +1735,7 @@ interface DatabaseDao {
     @Query(
         "SELECT COUNT(*) AS plays, COALESCE(SUM(pe.listenedSecond), 0) AS seconds, MIN(ea.timestamp) AS firstPlayed" +
             " FROM event_artist ea JOIN playback_event pe ON pe.eventId = ea.eventId" +
-            " WHERE ea.channelId = :channelId AND pe.listenedSecond >= 30 AND pe.durationSecond > 0 AND durationSecond > 0",
+            " WHERE ea.channelId = :channelId AND pe.listenedSecond >= 30 AND pe.durationSecond > 0",
     )
     fun getArtistListening(channelId: String): Flow<ArtistListening>
 
@@ -1743,7 +1743,7 @@ interface DatabaseDao {
     @Query(
         "SELECT pe.videoId AS videoId, COUNT(*) AS playCount, SUM(pe.listenedSecond) AS totalListeningTime" +
             " FROM event_artist ea JOIN playback_event pe ON pe.eventId = ea.eventId" +
-            " WHERE ea.channelId = :channelId AND pe.listenedSecond >= 30 AND pe.durationSecond > 0 AND durationSecond > 0" +
+            " WHERE ea.channelId = :channelId AND pe.listenedSecond >= 30 AND pe.durationSecond > 0" +
             " GROUP BY pe.videoId ORDER BY playCount DESC LIMIT 1",
     )
     fun getArtistTopSong(channelId: String): Flow<TopPlayedTracks?>
@@ -1755,7 +1755,7 @@ interface DatabaseDao {
      */
     @Query(
         "SELECT videoId, timestamp, durationSecond, listenedSecond FROM playback_event " +
-            "WHERE timestamp >= :from AND deviceId IS NULL AND listenedSecond >= 30 AND durationSecond > 0 AND durationSecond > 0",
+            "WHERE timestamp >= :from AND deviceId IS NULL AND listenedSecond >= 30 AND durationSecond > 0",
     )
     suspend fun getSongPlaysSince(from: LocalDateTime): List<SongPlaySample>
 
@@ -1775,7 +1775,7 @@ interface DatabaseDao {
     /** When each artist was first played in the span, earliest first. Blank credits are left out. */
     @Query(
         "SELECT ea.channelId, MIN(ea.timestamp) AS timestamp FROM event_artist ea JOIN playback_event pe ON pe.eventId = ea.eventId" +
-            " WHERE ea.timestamp BETWEEN :startTimestamp AND :endTimestamp AND ea.channelId != '' AND pe.listenedSecond >= 30 AND pe.durationSecond > 0 AND durationSecond > 0" +
+            " WHERE ea.timestamp BETWEEN :startTimestamp AND :endTimestamp AND ea.channelId != '' AND pe.listenedSecond >= 30 AND pe.durationSecond > 0" +
             " GROUP BY ea.channelId ORDER BY MIN(ea.timestamp)",
     )
     suspend fun getArtistFirstPlaysInRange(
@@ -1803,7 +1803,7 @@ interface DatabaseDao {
 
     @Query(
         "SELECT COUNT(DISTINCT ea.channelId) FROM event_artist ea JOIN playback_event pe ON pe.eventId = ea.eventId" +
-            " WHERE ea.timestamp BETWEEN :startTimestamp AND :endTimestamp AND pe.listenedSecond >= 30 AND pe.durationSecond > 0 AND durationSecond > 0",
+            " WHERE ea.timestamp BETWEEN :startTimestamp AND :endTimestamp AND pe.listenedSecond >= 30 AND pe.durationSecond > 0",
     )
     suspend fun getDistinctArtistCountInRange(
         startTimestamp: LocalDateTime,
@@ -1818,7 +1818,7 @@ interface DatabaseDao {
      * call every artist new, which is the obvious wrong answer this guards against.
      */
     @Query(
-        "SELECT COUNT(*) FROM (SELECT ea.channelId FROM event_artist ea JOIN playback_event pe ON pe.eventId = ea.eventId WHERE pe.listenedSecond >= 30 AND pe.durationSecond > 0 AND durationSecond > 0 GROUP BY ea.channelId" +
+        "SELECT COUNT(*) FROM (SELECT ea.channelId FROM event_artist ea JOIN playback_event pe ON pe.eventId = ea.eventId WHERE pe.listenedSecond >= 30 AND pe.durationSecond > 0 GROUP BY ea.channelId" +
             " HAVING MIN(ea.timestamp) BETWEEN :startTimestamp AND :endTimestamp)",
     )
     suspend fun getNewArtistCountInRange(
@@ -1835,7 +1835,7 @@ interface DatabaseDao {
      */
     @Query(
         "SELECT ea.channelId, COUNT(*) AS playCount FROM event_artist ea JOIN playback_event pe ON pe.eventId = ea.eventId" +
-            " WHERE ea.timestamp BETWEEN :startTimestamp AND :endTimestamp AND pe.listenedSecond >= 30 AND pe.durationSecond > 0 AND durationSecond > 0" +
+            " WHERE ea.timestamp BETWEEN :startTimestamp AND :endTimestamp AND pe.listenedSecond >= 30 AND pe.durationSecond > 0" +
             " GROUP BY ea.channelId ORDER BY playCount DESC",
     )
     suspend fun getArtistPlayCountsInRange(
