@@ -873,6 +873,17 @@ internal class PlaylistRepositoryImpl(
                 }
         }.flowOn(Dispatchers.IO)
 
+    private suspend fun refreshCachedYouTubePlaylistEntries(playlistId: String) {
+        youTube.getYouTubePlaylistFullTracksWithSetVideoId(playlistId).onSuccess { entries ->
+            localDataSource.getPlaylist(playlistId)?.let { cached ->
+                val authoritativeIds = entries.map { it.first.videoId }
+                localDataSource.insertAndReplacePlaylist(
+                    cached.copy(tracks = authoritativeIds, trackCount = authoritativeIds.size),
+                )
+            }
+        }
+    }
+
     override fun getYouTubePlaylistFullTracksWithSetVideoId(
         playlistId: String,
     ): Flow<Resource<List<Pair<Track, String>>>> =
@@ -894,14 +905,7 @@ internal class PlaylistRepositoryImpl(
             youTube.removeItemYouTubePlaylist(playlistId, videoId, setVideoId)
                 .onSuccess { status ->
                     if (status in 200..299) {
-                        localDataSource.getPlaylist(playlistId)?.let { cached ->
-                            val updatedTracks = cached.tracks.orEmpty().toMutableList()
-                            updatedTracks.remove(videoId)
-                            localDataSource.insertAndReplacePlaylist(
-                                cached.copy(tracks = updatedTracks, trackCount = updatedTracks.size),
-                            )
-                        }
-                        localDataSource.deleteSetVideoId(videoId, playlistId.removePrefix("VL"))
+                        refreshCachedYouTubePlaylistEntries(playlistId)
                         emit(Resource.Success("Song removed from playlist"))
                     } else {
                         emit(Resource.Error("YouTube rejected the removal (HTTP $status)"))
@@ -919,6 +923,7 @@ internal class PlaylistRepositoryImpl(
         flow {
             youTube.movePlaylistItem(playlistId, setVideoId, successorSetVideoId)
                 .onSuccess { status ->
+                    refreshCachedYouTubePlaylistEntries(playlistId)
                     if (status in 200..299) {
                         emit(Resource.Success("Playlist order updated"))
                     } else {
