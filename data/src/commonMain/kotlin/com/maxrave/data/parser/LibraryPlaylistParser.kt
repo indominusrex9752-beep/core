@@ -32,7 +32,7 @@ internal fun parseLibraryPlaylist(input: List<GridRenderer.Item>): List<Playlist
                                     ?.runs
                                     ?.get(0)
                                     ?.text ?: "",
-                            isMusicPlaylist = it.isPlaylist,
+                            isMusicPlaylist = it.isMusicPlaylist,
                         ),
                     )
                 }
@@ -65,6 +65,6 @@ internal fun parseNextLibraryPlaylist(input: List<MusicTwoRowItemRenderer>): Lis
                     ?.runs
                     ?.get(0)
                     ?.text ?: "",
-            isMusicPlaylist = it.isPlaylist,
+            isMusicPlaylist = it.isMusicPlaylist,
         )
     }
