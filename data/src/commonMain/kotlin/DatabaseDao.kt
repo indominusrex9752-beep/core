@@ -1378,13 +1378,13 @@ interface DatabaseDao {
 
     // "Recently played" lists this device's own plays only (deviceId is null on them): plays library
     // sync brought in from the other device count in Analytics and Wrapped, never here.
-    @Query("SELECT * FROM playback_event WHERE deviceId IS NULL ORDER BY timestamp DESC LIMIT :limit OFFSET :offset")
+    @Query("SELECT * FROM playback_event WHERE deviceId IS NULL AND listenedSecond >= 30 AND durationSecond > 0 ORDER BY timestamp DESC LIMIT :limit OFFSET :offset")
     suspend fun getPlaybackEventsByOffset(
         offset: Int,
         limit: Int,
     ): List<PlaybackEventEntity>
 
-    @Query("SELECT * FROM playback_event WHERE timestamp > :cutoffTimestamp ORDER BY timestamp DESC LIMIT :limit OFFSET :offset")
+    @Query("SELECT * FROM playback_event WHERE timestamp > :cutoffTimestamp AND listenedSecond >= 30 AND durationSecond > 0 ORDER BY timestamp DESC LIMIT :limit OFFSET :offset")
     suspend fun getPlaybackEventsByOffsetAndTimestamp(
         offset: Int,
         limit: Int,
@@ -1755,7 +1755,7 @@ interface DatabaseDao {
      */
     @Query(
         "SELECT videoId, timestamp, durationSecond, listenedSecond FROM playback_event " +
-            "WHERE timestamp >= :from AND deviceId IS NULL",
+            "WHERE timestamp >= :from AND deviceId IS NULL AND listenedSecond >= 30 AND durationSecond > 0",
     )
     suspend fun getSongPlaysSince(from: LocalDateTime): List<SongPlaySample>
 
