@@ -3038,7 +3038,7 @@ internal class MediaServiceHandlerImpl(
                 listeningSessionLastTickMs = 0L
                 // Match the established Insights qualification: count a play after
                 // 30 seconds of actual playback, independent of track length.
-                if (elapsed >= LISTENING_TRACKING_MINIMUM_MS &&
+                if (elapsed >= LISTENING_TRACKING_THRESHOLD_MS &&
                     currentSong.durationSeconds > 0 &&
                     currentSong.videoId != dislikedSongs.unheardVideoId
                 ) {
