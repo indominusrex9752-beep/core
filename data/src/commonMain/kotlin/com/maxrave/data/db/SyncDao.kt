@@ -364,7 +364,13 @@ interface SyncDao {
     suspend fun insertEvent(event: PlaybackEventEntity): Long
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertEvents(events: List<PlaybackEventEntity>): List<Long>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertEventArtist(eventArtist: EventArtistEntity)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertEventArtists(eventArtists: List<EventArtistEntity>)
 
     /** Another device's play, with its artists, in one go so a crash cannot leave half of it. */
     @Transaction
@@ -375,6 +381,29 @@ interface SyncDao {
         val eventId = insertEvent(event)
         if (eventId == -1L) return
         channelIds.distinct().forEach { insertEventArtist(EventArtistEntity(eventId = eventId, channelId = it, timestamp = event.timestamp)) }
+    }
+
+    /** Import one remote page in a single transaction instead of opening a transaction per play. */
+    @Transaction
+    suspend fun insertEventsWithArtists(
+        events: List<PlaybackEventEntity>,
+        channelIdsByEvent: List<List<String>>,
+    ): Int {
+        if (events.isEmpty()) return 0
+        require(events.size == channelIdsByEvent.size)
+        val eventIds = insertEvents(events)
+        val links = buildList {
+            events.forEachIndexed { index, event ->
+                val eventId = eventIds[index]
+                if (eventId != -1L) {
+                    channelIdsByEvent[index].distinct().forEach { channelId ->
+                        add(EventArtistEntity(eventId = eventId, channelId = channelId, timestamp = event.timestamp))
+                    }
+                }
+            }
+        }
+        if (links.isNotEmpty()) insertEventArtists(links)
+        return eventIds.count { it != -1L }
     }
 
 }
