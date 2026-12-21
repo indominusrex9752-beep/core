@@ -16,6 +16,12 @@ import com.maxrave.domain.data.entities.analytics.PlaybackEventEntity
 import com.maxrave.domain.data.entities.sync.SyncChangeEntity
 import kotlinx.datetime.LocalDateTime
 
+/** Flat projection used to load artist links for a batch of playback events. */
+data class SyncEventArtist(
+    val eventId: Long,
+    val channelId: String,
+)
+
 /**
  * Queries for library sync (#2663). Kept apart from DatabaseDao so everything that reads or writes
  * `sync_change`, and the IGNORE inserts that bring in another device's rows, sit in one place.
@@ -332,6 +338,18 @@ interface SyncDao {
     /** This device's own plays (deviceId is null on them) from [from] on that carry a syncId. */
     @Query("SELECT syncId FROM playback_event WHERE timestamp >= :from AND deviceId IS NULL AND syncId IS NOT NULL")
     suspend fun ownEventSyncIdsSince(from: LocalDateTime): List<String>
+
+    /** Local plays after the durable upload cursor, ordered so equal timestamps cannot be skipped. */
+    @Query("SELECT * FROM playback_event WHERE deviceId IS NULL AND (timestamp > :timestamp OR (timestamp = :timestamp AND eventId > :eventId)) ORDER BY timestamp ASC, eventId ASC")
+    suspend fun ownEventsAfter(timestamp: LocalDateTime, eventId: Long): List<PlaybackEventEntity>
+
+    /** Existing sync IDs for a whole remote page, avoiding one database round-trip per play. */
+    @Query("SELECT syncId FROM playback_event WHERE syncId IN (:syncIds)")
+    suspend fun existingSyncIds(syncIds: List<String>): List<String>
+
+    /** Artist links for a whole upload batch, avoiding one query per local play. */
+    @Query("SELECT eventId, channelId FROM event_artist WHERE eventId IN (:eventIds)")
+    suspend fun eventArtistsForEvents(eventIds: List<Long>): List<SyncEventArtist>
 
     @Query("SELECT * FROM playback_event WHERE syncId IN (:syncIds)")
     suspend fun eventsBySyncId(syncIds: List<String>): List<PlaybackEventEntity>
