@@ -1803,7 +1803,7 @@ interface DatabaseDao {
 
     @Query(
         "SELECT COUNT(DISTINCT ea.channelId) FROM event_artist ea JOIN playback_event pe ON pe.eventId = ea.eventId" +
-            " WHERE ea.timestamp BETWEEN :startTimestamp AND :endTimestamp",
+            " WHERE ea.timestamp BETWEEN :startTimestamp AND :endTimestamp AND pe.listenedSecond > 0 AND pe.durationSecond > 0",
     )
     suspend fun getDistinctArtistCountInRange(
         startTimestamp: LocalDateTime,
@@ -1818,7 +1818,8 @@ interface DatabaseDao {
      * call every artist new, which is the obvious wrong answer this guards against.
      */
     @Query(
-        "SELECT COUNT(*) FROM (SELECT ea.channelId FROM event_artist ea JOIN playback_event pe ON pe.eventId = ea.eventId GROUP BY ea.channelId" +
+        "SELECT COUNT(*) FROM (SELECT ea.channelId FROM event_artist ea JOIN playback_event pe ON pe.eventId = ea.eventId" +
+            " WHERE pe.listenedSecond > 0 AND pe.durationSecond > 0 GROUP BY ea.channelId" +
             " HAVING MIN(ea.timestamp) BETWEEN :startTimestamp AND :endTimestamp)",
     )
     suspend fun getNewArtistCountInRange(
