@@ -1723,7 +1723,7 @@ interface DatabaseDao {
     @Query(
         "SELECT pe.videoId AS videoId, COUNT(*) AS plays, s.videoId IS NOT NULL AS hasSong, s.genres AS genres" +
             " FROM playback_event pe LEFT JOIN song s ON s.videoId = pe.videoId" +
-            " WHERE pe.timestamp BETWEEN :startTimestamp AND :endTimestamp" +
+            " WHERE pe.timestamp BETWEEN :startTimestamp AND :endTimestamp AND pe.listenedSecond > 0 AND pe.durationSecond > 0" +
             " GROUP BY pe.videoId ORDER BY plays DESC",
     )
     suspend fun getSongPlaysWithGenresInRange(
@@ -1735,7 +1735,7 @@ interface DatabaseDao {
     @Query(
         "SELECT COUNT(*) AS plays, COALESCE(SUM(pe.listenedSecond), 0) AS seconds, MIN(ea.timestamp) AS firstPlayed" +
             " FROM event_artist ea JOIN playback_event pe ON pe.eventId = ea.eventId" +
-            " WHERE ea.channelId = :channelId",
+            " WHERE ea.channelId = :channelId AND pe.listenedSecond > 0 AND pe.durationSecond > 0",
     )
     fun getArtistListening(channelId: String): Flow<ArtistListening>
 
@@ -1743,7 +1743,7 @@ interface DatabaseDao {
     @Query(
         "SELECT pe.videoId AS videoId, COUNT(*) AS playCount, SUM(pe.listenedSecond) AS totalListeningTime" +
             " FROM event_artist ea JOIN playback_event pe ON pe.eventId = ea.eventId" +
-            " WHERE ea.channelId = :channelId" +
+            " WHERE ea.channelId = :channelId AND pe.listenedSecond > 0 AND pe.durationSecond > 0" +
             " GROUP BY pe.videoId ORDER BY playCount DESC LIMIT 1",
     )
     fun getArtistTopSong(channelId: String): Flow<TopPlayedTracks?>
@@ -1765,7 +1765,7 @@ interface DatabaseDao {
      */
     @Query(
         "SELECT videoId, timestamp, durationSecond, listenedSecond FROM playback_event" +
-            " WHERE timestamp BETWEEN :startTimestamp AND :endTimestamp ORDER BY timestamp",
+            " WHERE timestamp BETWEEN :startTimestamp AND :endTimestamp AND listenedSecond > 0 AND durationSecond > 0 ORDER BY timestamp",
     )
     suspend fun getSongPlaysInRange(
         startTimestamp: LocalDateTime,
@@ -1853,7 +1853,7 @@ interface DatabaseDao {
     @Query(
         "SELECT (CAST(SUBSTR(a.year, 1, 4) AS INTEGER) / 10) * 10 AS decade, COUNT(*) AS playCount" +
             " FROM playback_event p JOIN album a ON a.browseId = p.albumBrowseId" +
-            " WHERE p.timestamp BETWEEN :startTimestamp AND :endTimestamp" +
+            " WHERE p.timestamp BETWEEN :startTimestamp AND :endTimestamp AND p.listenedSecond > 0 AND p.durationSecond > 0" +
             " AND a.year IS NOT NULL AND CAST(SUBSTR(a.year, 1, 4) AS INTEGER) > 1900" +
             " GROUP BY decade ORDER BY decade",
     )
@@ -1865,7 +1865,7 @@ interface DatabaseDao {
     /** How many plays in the range could be dated at all — the denominator for the decade chart. */
     @Query(
         "SELECT COUNT(*) FROM playback_event p JOIN album a ON a.browseId = p.albumBrowseId" +
-            " WHERE p.timestamp BETWEEN :startTimestamp AND :endTimestamp" +
+            " WHERE p.timestamp BETWEEN :startTimestamp AND :endTimestamp AND p.listenedSecond > 0 AND p.durationSecond > 0" +
             " AND a.year IS NOT NULL AND CAST(SUBSTR(a.year, 1, 4) AS INTEGER) > 1900",
     )
     suspend fun getDatedPlayCountInRange(
