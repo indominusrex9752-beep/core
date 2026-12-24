@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.asSharedFlow
  * Android observes this to schedule a debounced SimpCloud upload.
  */
 object PlaybackSyncSignal {
-    private val mutableEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val mutableEvents = MutableSharedFlow<Unit>(replay = 1, extraBufferCapacity = 1)
     val events = mutableEvents.asSharedFlow()
 
     fun notifyNewPlayback() {
