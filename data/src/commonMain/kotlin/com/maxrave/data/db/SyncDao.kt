@@ -343,6 +343,10 @@ interface SyncDao {
     @Query("SELECT * FROM playback_event WHERE deviceId IS NULL AND (timestamp > :timestamp OR (timestamp = :timestamp AND eventId > :eventId)) ORDER BY timestamp ASC, eventId ASC")
     suspend fun ownEventsAfter(timestamp: LocalDateTime, eventId: Long): List<PlaybackEventEntity>
 
+    /** Local plays inserted after the durable upload cursor, independent of playback timestamp order. */
+    @Query("SELECT * FROM playback_event WHERE deviceId IS NULL AND eventId > :eventId ORDER BY eventId ASC")
+    suspend fun ownEventsAfterId(eventId: Long): List<PlaybackEventEntity>
+
     /** Existing sync IDs for a whole remote page, avoiding one database round-trip per play. */
     @Query("SELECT syncId FROM playback_event WHERE syncId IN (:syncIds)")
     suspend fun existingSyncIds(syncIds: List<String>): List<String>
