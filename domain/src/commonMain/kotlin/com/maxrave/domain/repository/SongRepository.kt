@@ -94,6 +94,9 @@ interface SongRepository {
 
     fun getSongById(id: String): Flow<SongEntity?>
 
+    /** Resolves metadata for an analytics row without saving it to the local song database. */
+    suspend fun getSongMetadataForAnalytics(videoId: String): SongEntity?
+
     fun getSongAsFlow(id: String): Flow<SongEntity?>
 
     /**
