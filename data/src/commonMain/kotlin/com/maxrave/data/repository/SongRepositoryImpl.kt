@@ -368,6 +368,45 @@ internal class SongRepositoryImpl(
             emit(localDataSource.getSong(id))
         }.flowOn(Dispatchers.IO)
 
+    /**
+     * Fetches metadata for a playback-history row that has no local song row.
+     *
+     * This is intentionally read-only: analytics must be able to display synced plays from another
+     * device without creating or changing a song row that could affect library, likes or downloads.
+     */
+    override suspend fun getSongMetadataForAnalytics(videoId: String): SongEntity? =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                youTube.getFullMetadata(videoId).getOrThrow().videoDetails
+                    ?.takeIf {
+                        it.videoId == videoId &&
+                            !it.title.isNullOrBlank() &&
+                            it.isLiveContent != true &&
+                            it.isPrivate != true
+                    }?.let { details ->
+                        val durationSeconds = details.lengthSeconds?.toIntOrNull() ?: 0
+                        SongEntity(
+                            videoId = videoId,
+                            artistId = details.channelId?.let(::listOf),
+                            artistName = details.author?.takeIf { it.isNotBlank() }?.let(::listOf),
+                            duration = details.lengthSeconds.orEmpty(),
+                            durationSeconds = durationSeconds,
+                            isAvailable = false,
+                            isExplicit = false,
+                            likeStatus = "INDIFFERENT",
+                            thumbnails = details.thumbnail?.thumbnails?.lastOrNull()?.url,
+                            title = details.title.orEmpty(),
+                            videoType = null,
+                            category = null,
+                            resultType = null,
+                        )
+                    }
+            }.onFailure { error ->
+                Logger.w(TAG, "Analytics metadata lookup failed for $videoId: ${error.message}")
+            }.getOrNull()
+        }
+
+
     override fun getSongAsFlow(id: String) = localDataSource.getSongAsFlow(id)
 
     override fun getLikedSongsByArtist(channelId: String): Flow<List<SongEntity>> = localDataSource.getLikedSongsByArtist(channelId)
