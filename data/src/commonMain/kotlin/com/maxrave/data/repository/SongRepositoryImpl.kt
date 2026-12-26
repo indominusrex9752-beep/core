@@ -376,34 +376,35 @@ internal class SongRepositoryImpl(
      */
     override suspend fun getSongMetadataForAnalytics(videoId: String): SongEntity? =
         withContext(Dispatchers.IO) {
-            runCatching {
-                youTube.getFullMetadata(videoId).getOrThrow().videoDetails
+            try {
+                val details = youTube.getFullMetadata(videoId).getOrThrow().videoDetails
                     ?.takeIf {
                         it.videoId == videoId &&
                             !it.title.isNullOrBlank() &&
-                            it.isLiveContent != true &&
                             it.isPrivate != true
-                    }?.let { details ->
-                        val durationSeconds = details.lengthSeconds?.toIntOrNull() ?: 0
-                        SongEntity(
-                            videoId = videoId,
-                            artistId = details.channelId?.let(::listOf),
-                            artistName = details.author?.takeIf { it.isNotBlank() }?.let(::listOf),
-                            duration = details.lengthSeconds.orEmpty(),
-                            durationSeconds = durationSeconds,
-                            isAvailable = false,
-                            isExplicit = false,
-                            likeStatus = "INDIFFERENT",
-                            thumbnails = details.thumbnail?.thumbnails?.lastOrNull()?.url,
-                            title = details.title.orEmpty(),
-                            videoType = null,
-                            category = null,
-                            resultType = null,
-                        )
-                    }
-            }.onFailure { error ->
+                    } ?: return@withContext null
+                val durationSeconds = details.lengthSeconds?.toIntOrNull() ?: 0
+                SongEntity(
+                    videoId = videoId,
+                    artistId = details.channelId?.let(::listOf),
+                    artistName = details.author?.takeIf { it.isNotBlank() }?.let(::listOf),
+                    duration = details.lengthSeconds.orEmpty(),
+                    durationSeconds = durationSeconds,
+                    isAvailable = false,
+                    isExplicit = false,
+                    likeStatus = "INDIFFERENT",
+                    thumbnails = details.thumbnail?.thumbnails?.lastOrNull()?.url,
+                    title = details.title.orEmpty(),
+                    videoType = null,
+                    category = null,
+                    resultType = null,
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
                 Logger.w(TAG, "Analytics metadata lookup failed for $videoId: ${error.message}")
-            }.getOrNull()
+                null
+            }
         }
 
 
