@@ -581,7 +581,8 @@ internal class LocalPlaylistRepositoryImpl(
                 localDataSource.insertSong(song)
             }
             val localPlaylist = localDataSource.getLocalPlaylist(id) ?: return@flow
-            val nextPosition = localPlaylist.tracks?.size ?: 0
+            val existingPairs = localDataSource.getAllPlaylistPairSongByPosition(id)
+            val nextPosition = 0
             val nextPair =
                 PairSongLocalPlaylist(
                     playlistId = id,
@@ -590,9 +591,16 @@ internal class LocalPlaylistRepositoryImpl(
                     inPlaylist = now(),
                 )
             runBlocking {
+                // New additions belong at the top of Custom Order. Shift the existing rows first
+                // so their relative order remains unchanged.
+                val endPosition = (existingPairs.maxOfOrNull { it.position } ?: -1) + 1
+                if (endPosition > 0) {
+                    localDataSource.shiftPositionsForward(id, 0, endPosition)
+                }
                 localDataSource.insertPairSongLocalPlaylist(nextPair)
+                localDataSource.editPositionOfSongInPlaylist(id, song.videoId, nextPosition)
                 localDataSource.updateLocalPlaylistTracks(
-                    localPlaylist.tracks?.plus(song.videoId) ?: mutableListOf(song.videoId),
+                    listOf(song.videoId) + localPlaylist.tracks.orEmpty(),
                     id,
                 )
             }
