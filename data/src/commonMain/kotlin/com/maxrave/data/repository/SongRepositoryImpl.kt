@@ -395,7 +395,7 @@ internal class SongRepositoryImpl(
                     likeStatus = "INDIFFERENT",
                     thumbnails = details.thumbnail?.thumbnails?.lastOrNull()?.url,
                     title = details.title.orEmpty(),
-                    videoType = null,
+                    videoType = "",
                     category = null,
                     resultType = null,
                     liked = false,
