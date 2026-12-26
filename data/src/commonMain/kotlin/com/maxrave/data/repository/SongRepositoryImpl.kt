@@ -398,6 +398,10 @@ internal class SongRepositoryImpl(
                     videoType = null,
                     category = null,
                     resultType = null,
+                    liked = false,
+                    downloadState = DownloadState.STATE_NOT_DOWNLOADED,
+                    favoriteAt = null,
+                    downloadedAt = null,
                 )
             } catch (cancelled: CancellationException) {
                 throw cancelled
